@@ -43,3 +43,6 @@ deploy.*.env
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local skills
+/Skill/

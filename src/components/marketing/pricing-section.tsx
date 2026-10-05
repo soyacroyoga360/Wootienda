@@ -26,7 +26,7 @@ const plans = [
     href: "/register",
     highlighted: false,
     features: [
-      { icon: Package, text: "Hasta 10 productos", included: true },
+      { icon: Package, text: "Hasta 8 productos", included: true },
       { icon: Layers, text: "1 categoría por producto", included: true },
       { icon: LayoutTemplate, text: "1 tema visual", included: true },
       { icon: Sparkles, text: "Generación de descripciones con IA", included: false },
