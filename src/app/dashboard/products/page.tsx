@@ -135,7 +135,7 @@ export default function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const [businessId, setBusinessId] = useState<string | null>(null)
-  const { requireLicense } = useLicense()
+  const { requireLicense, requireAi, hasAi } = useLicense()
   const [userId, setUserId] = useState<string | null>(null)
 
   // Modal states
@@ -164,7 +164,7 @@ export default function ProductsPage() {
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false)
   const [csvFileName, setCsvFileName] = useState("")
   const [csvRows, setCsvRows] = useState<CsvRow[]>([])
-  const [csvGenerateDescriptions, setCsvGenerateDescriptions] = useState(true)
+  const [csvGenerateDescriptions, setCsvGenerateDescriptions] = useState(false)
   const [csvGenerateImages, setCsvGenerateImages] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [importProgress, setImportProgress] = useState<ImportRowStatus[]>([])
@@ -366,7 +366,7 @@ export default function ProductsPage() {
 
   // AI: generate/improve description, category and suggested price
   const handleAIGenerate = async () => {
-    if (!requireLicense()) return
+    if (!requireAi()) return
     if (!formName.trim()) {
       toast.error("Escribe un nombre de producto para generar detalles con IA")
       return
@@ -400,7 +400,7 @@ export default function ProductsPage() {
 
   // AI: generate a product photo and upload it to storage
   const handleAIGenerateImage = async () => {
-    if (!requireLicense()) return
+    if (!requireAi()) return
     if (!formName.trim()) {
       toast.error("Escribe un nombre de producto para generar una imagen con IA")
       return
@@ -479,7 +479,7 @@ export default function ProductsPage() {
     setCsvFileName("")
     setCsvRows([])
     setImportProgress([])
-    setCsvGenerateDescriptions(true)
+    setCsvGenerateDescriptions(false)
     setCsvGenerateImages(false)
     setIsCsvModalOpen(true)
   }
@@ -511,7 +511,7 @@ export default function ProductsPage() {
   const handlePdfFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
-    if (!file) return
+    if (!file || !requireAi()) return
 
     if (file.size > MAX_PDF_BYTES) {
       toast.error("El PDF supera 8MB. Usa un archivo más liviano.")
@@ -930,7 +930,7 @@ export default function ProductsPage() {
                     ) : (
                       <Sparkles className="size-3.5" />
                     )}
-                    {isGeneratingText ? "Generando..." : "Generar detalles con IA"}
+                    {isGeneratingText ? "Generando..." : hasAi ? "Generar detalles con IA" : "Detalles con IA · plan aparte"}
                   </button>
                 </div>
                 <Input
@@ -1014,7 +1014,7 @@ export default function ProductsPage() {
                     ) : (
                       <Wand2 className="size-3.5" />
                     )}
-                    {isGeneratingImage ? "Generando..." : "Generar imagen con IA"}
+                    {isGeneratingImage ? "Generando..." : hasAi ? "Generar imagen con IA" : "Imagen con IA · plan aparte"}
                   </button>
                 </div>
                 {formImageUrl ? (
@@ -1165,12 +1165,15 @@ export default function ProductsPage() {
                       ) : (
                         <UploadCloud className="size-8 text-muted-foreground" />
                       )}
-                      <span className="text-sm font-semibold">{isParsingPdf ? "Leyendo con IA..." : "Subir PDF"}</span>
+                      <span className="text-sm font-semibold">{isParsingPdf ? "Leyendo con IA..." : hasAi ? "Subir PDF" : "Subir PDF (plan de IA)"}</span>
                       <span className="text-xs text-muted-foreground">menú o catálogo — máx. 8MB</span>
                       <input
                         type="file"
                         accept=".pdf,application/pdf"
                         className="hidden"
+                        onClick={(e) => {
+                          if (!requireAi()) e.preventDefault()
+                        }}
                         onChange={handlePdfFileChange}
                         disabled={isParsingPdf}
                       />
@@ -1179,8 +1182,8 @@ export default function ProductsPage() {
                   <div className="text-xs text-muted-foreground bg-secondary/20 rounded-xl p-4 space-y-1.5">
                     <p className="font-semibold text-foreground">CSV — columnas esperadas:</p>
                     <p><strong>nombre</strong> (obligatoria) — descripcion, precio, categoria (opcionales)</p>
-                    <p className="pt-1"><strong>PDF</strong> — sube tu menú o catálogo tal cual; la IA lee el documento y extrae los productos, precios y categorías automáticamente.</p>
-                    <p>En ambos casos, si falta algún dato la IA puede completarlo: descripción, categoría y precio sugerido.</p>
+                    <p className="pt-1"><strong>PDF</strong> — sube tu menú o catálogo tal cual; con el plan de IA, el documento se lee solo y extrae productos, precios y categorías.</p>
+                    <p>Con el plan de IA también puedes completar descripciones, categorías y precios que falten.</p>
                   </div>
                 </>
               ) : (
@@ -1205,7 +1208,10 @@ export default function ProductsPage() {
                       <input
                         type="checkbox"
                         checked={csvGenerateDescriptions}
-                        onChange={(e) => setCsvGenerateDescriptions(e.target.checked)}
+                        onChange={(e) => {
+                          if (e.target.checked && !requireAi()) return
+                          setCsvGenerateDescriptions(e.target.checked)
+                        }}
                         disabled={isImporting}
                         className="accent-primary size-4 rounded cursor-pointer"
                       />
@@ -1218,7 +1224,10 @@ export default function ProductsPage() {
                       <input
                         type="checkbox"
                         checked={csvGenerateImages}
-                        onChange={(e) => setCsvGenerateImages(e.target.checked)}
+                        onChange={(e) => {
+                          if (e.target.checked && !requireAi()) return
+                          setCsvGenerateImages(e.target.checked)
+                        }}
                         disabled={isImporting}
                         className="accent-primary size-4 rounded cursor-pointer"
                       />

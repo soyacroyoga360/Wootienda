@@ -128,7 +128,7 @@ export default async function DashboardPage() {
         <div className="flex items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${STATUS_STYLE[licenseStatus]}`}>
             <Crown className="size-3.5" />
-            Licencia {STATUS_LABEL[licenseStatus].toLowerCase()}
+            Plan Pro · {STATUS_LABEL[licenseStatus].toLowerCase()}
             {expiresAt && ` · ${formatDate(expiresAt)}`}
           </span>
         </div>
@@ -204,11 +204,11 @@ export default async function DashboardPage() {
             <Sparkles className="size-5" />
           </div>
           <div>
-            <h3 className="font-semibold mb-1">Contenido con IA</h3>
+            <h3 className="font-semibold mb-1">Plan de IA (adicional)</h3>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Usa inteligencia artificial para generar descripciones de
-              productos, textos para tu landing y más. Disponible en cada
-              sección del dashboard.
+              Genera descripciones e imágenes de productos con inteligencia
+              artificial. No está incluido en el plan Pro: solicítalo desde
+              Configuración.
             </p>
           </div>
         </div>

@@ -7,7 +7,7 @@ import { Ban, CalendarDays, ExternalLink, Loader2, Plus, Search } from "lucide-r
 import { extendLicense, restoreLicense, setLicenseDate, suspendLicense, type ActionResult } from "@/app/admin/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { formatDate, getLicenseStatus, STATUS_LABEL, STATUS_STYLE, type LicenseStatus } from "@/lib/license"
+import { formatDate, getLicenseStatus, isLicenseActive, STATUS_LABEL, STATUS_STYLE, type LicenseStatus } from "@/lib/license"
 import { CYCLE_LABEL, type BillingCycle } from "@/lib/pricing"
 
 export interface AdminUser {
@@ -21,6 +21,7 @@ export interface AdminUser {
   expiresAt: string | null
   cycle: BillingCycle | null
   requestedCycle: BillingCycle | null
+  aiExpiresAt: string | null
 }
 
 type Filter = "all" | LicenseStatus
@@ -153,6 +154,7 @@ function UserRow({ user, status }: { user: AdminUser; status: LicenseStatus }) {
               ? `${status === "expired" ? "Venció" : "Vence"} el ${formatDate(user.expiresAt)}`
               : "Sin licencia"}
             {user.cycle && ` · ${CYCLE_LABEL[user.cycle]}`}
+            {` · IA: ${isLicenseActive(user.aiExpiresAt) ? "activa" : "sin plan"}`}
             {` · Registrado el ${formatDate(user.createdAt)}`}
           </p>
           {user.slug && (

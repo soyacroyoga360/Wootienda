@@ -17,7 +17,7 @@ export function PricingSection({ currency }: { currency: Currency }) {
             Un precio simple y transparente
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Un solo plan, con todo incluido. Sin costos ocultos.
+            Un solo plan para tu tienda. La IA es opcional y se cobra aparte.
           </p>
         </div>
 

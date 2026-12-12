@@ -6,12 +6,18 @@ const resend = new Resend(process.env.RESEND_API_KEY || "re_placeholder_for_buil
 const SENDER_EMAIL = process.env.SMTP_ADMIN_EMAIL || "hola@wootienda.com"
 const SENDER_NAME = process.env.SMTP_SENDER_NAME || "Wootienda"
 
+// Todo dato de usuario se escapa antes de entrar en el HTML del correo.
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+const siteUrl = () => (process.env.SITE_URL || "http://2.24.104.66:3000").replace(/\/$/, "")
+
 /**
  * Plantilla HTML: Correo de Bienvenida a Wootienda
  */
 function getWelcomeEmailHtml(name: string, businessSlug: string): string {
-  const landingUrl = `http://2.24.104.66:3000/${businessSlug}`
-  const dashboardUrl = `http://2.24.104.66:3000/dashboard`
+  const landingUrl = `${siteUrl()}/${encodeURIComponent(businessSlug)}`
+  const dashboardUrl = `${siteUrl()}/dashboard`
 
   return `
     <!DOCTYPE html>
@@ -30,15 +36,15 @@ function getWelcomeEmailHtml(name: string, businessSlug: string): string {
               <span style="font-weight: 900; font-size: 24px; color: #EE1D6D; font-family: sans-serif;">W</span>
             </div>
             <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 800; tracking-tight: -0.025em;">¡Bienvenido a Wootienda!</h1>
-            <p style="margin: 8px 0 0; color: rgba(255, 255, 255, 0.9); font-size: 16px;">Tu negocio ya está listo para vender en internet</p>
+            <p style="margin: 8px 0 0; color: rgba(255, 255, 255, 0.9); font-size: 16px;">Tu cuenta está creada</p>
           </td>
         </tr>
         
         <!-- Content -->
         <tr>
           <td style="padding: 40px 40px 30px;">
-            <p style="font-size: 16px; line-height: 1.6; color: #475569; margin-top: 0;">Hola <strong>${name}</strong>,</p>
-            <p style="font-size: 16px; line-height: 1.6; color: #475569;">¡Estamos muy emocionados de tenerte con nosotros! Hemos creado tu cuenta con éxito y tu landing page comercial ya se encuentra activa para recibir clientes.</p>
+            <p style="font-size: 16px; line-height: 1.6; color: #475569; margin-top: 0;">Hola <strong>${escapeHtml(name)}</strong>,</p>
+            <p style="font-size: 16px; line-height: 1.6; color: #475569;">¡Estamos muy emocionados de tenerte con nosotros! Hemos creado tu cuenta. Para publicar tu tienda, activa tu plan Pro con soporte desde tu panel.</p>
             
             <!-- Info Box -->
             <div style="background-color: #f1f5f9; border-left: 4px solid #EE1D6D; border-radius: 8px 16px 16px 8px; padding: 20px; margin: 30px 0; text-align: left;">
@@ -111,26 +117,26 @@ function getInquiryEmailHtml(
         <!-- Content -->
         <tr>
           <td style="padding: 40px 40px 30px;">
-            <p style="font-size: 16px; line-height: 1.6; color: #475569; margin-top: 0;">Hola <strong>${businessName}</strong>,</p>
+            <p style="font-size: 16px; line-height: 1.6; color: #475569; margin-top: 0;">Hola <strong>${escapeHtml(businessName)}</strong>,</p>
             <p style="font-size: 16px; line-height: 1.6; color: #475569;">Un usuario acaba de marcar interés en uno de tus productos. A continuación tienes los detalles completos para ponerte en contacto:</p>
             
             <!-- Lead Details Card -->
             <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; border-radius: 16px; padding: 24px; margin: 25px 0; border: 1px solid #f1f5f9;">
               <tr>
                 <td style="padding-bottom: 12px; font-size: 14px; color: #64748b; font-weight: 600; width: 140px;">Cliente:</td>
-                <td style="padding-bottom: 12px; font-size: 15px; color: #0f172a; font-weight: 700;">${customerName}</td>
+                <td style="padding-bottom: 12px; font-size: 15px; color: #0f172a; font-weight: 700;">${escapeHtml(customerName)}</td>
               </tr>
               <tr>
                 <td style="padding-bottom: 12px; font-size: 14px; color: #64748b; font-weight: 600;">Teléfono:</td>
-                <td style="padding-bottom: 12px; font-size: 15px; color: #0f172a;">${customerPhone}</td>
+                <td style="padding-bottom: 12px; font-size: 15px; color: #0f172a;">${escapeHtml(customerPhone)}</td>
               </tr>
               <tr>
                 <td style="padding-bottom: 12px; font-size: 14px; color: #64748b; font-weight: 600;">Email:</td>
-                <td style="padding-bottom: 12px; font-size: 15px; color: #0f172a;"><a href="mailto:${customerEmail}" style="color: #EE1D6D; text-decoration: none;">${customerEmail}</a></td>
+                <td style="padding-bottom: 12px; font-size: 15px; color: #0f172a;"><a href="mailto:${escapeHtml(customerEmail)}" style="color: #EE1D6D; text-decoration: none;">${escapeHtml(customerEmail)}</a></td>
               </tr>
               <tr>
                 <td style="padding: 12px 0 0; border-top: 1px solid #e2e8f0; font-size: 14px; color: #64748b; font-weight: 600;">🛍️ Producto:</td>
-                <td style="padding: 12px 0 0; border-top: 1px solid #e2e8f0; font-size: 15px; color: #EE1D6D; font-weight: 700;">${productName}</td>
+                <td style="padding: 12px 0 0; border-top: 1px solid #e2e8f0; font-size: 15px; color: #EE1D6D; font-weight: 700;">${escapeHtml(productName)}</td>
               </tr>
               <tr>
                 <td style="padding-top: 8px; font-size: 14px; color: #64748b; font-weight: 600;">💰 Precio:</td>
@@ -174,7 +180,7 @@ export async function sendWelcomeEmail(to: string, name: string, businessSlug: s
     const result = await resend.emails.send({
       from: `${SENDER_NAME} <${SENDER_EMAIL}>`,
       to,
-      subject: "🚀 ¡Bienvenido a Wootienda! Tu negocio está en línea",
+      subject: "🚀 ¡Bienvenido a Wootienda!",
       html,
     })
 
@@ -214,7 +220,7 @@ export async function sendInquiryEmail(
     const result = await resend.emails.send({
       from: `${SENDER_NAME} <${SENDER_EMAIL}>`,
       to: businessEmail,
-      subject: `🎉 ¡Nuevo cliente interesado! - ${customerName}`,
+      subject: `🎉 ¡Nuevo cliente interesado! - ${customerName.replace(/[\r\n]+/g, " ")}`,
       html,
     })
 

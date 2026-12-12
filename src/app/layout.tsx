@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     template: "%s | Wootienda",
   },
   description:
-    "Registra tu negocio y obtén una landing page profesional con URL personalizada. Genera contenido con IA.",
+    "Registra tu negocio y obtén una landing page profesional con URL personalizada.",
   keywords: [
     "tienda online",
     "landing page",

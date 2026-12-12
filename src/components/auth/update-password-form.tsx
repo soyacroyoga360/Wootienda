@@ -129,7 +129,7 @@ export function UpdatePasswordForm() {
             <Input
               id="password"
               type="password"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 8 caracteres"
               className="pl-10"
               {...register("password")}
             />

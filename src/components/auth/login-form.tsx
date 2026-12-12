@@ -53,8 +53,10 @@ export function LoginForm() {
       }
 
       toast.success("¡Bienvenido de vuelta!")
+      // Solo destinos del mismo origen (el parser de URL elimina trucos con tabuladores).
       const redirect = new URLSearchParams(window.location.search).get("redirect")
-      router.push(redirect && /^\/(?![\/\\])/.test(redirect) ? redirect : "/dashboard")
+      const target = redirect ? new URL(redirect, window.location.origin) : null
+      router.push(target?.origin === window.location.origin ? target.href : "/dashboard")
       router.refresh()
     } catch {
       toast.error("Error inesperado. Intenta de nuevo.")

@@ -17,12 +17,13 @@ const RESERVED_SLUGS = new Set([
   "pricing",
 ])
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { supabaseResponse, user } = await updateSession(request)
   const { pathname } = request.nextUrl
 
   // Rutas protegidas (dashboard)
-  if (pathname.startsWith("/dashboard") || pathname.startsWith("/admin")) {
+  // Coincidencia exacta de segmento: una tienda como "/admin-cafe" es pública.
+  if (/^\/(dashboard|admin)(\/|$)/.test(pathname)) {
     if (!user) {
       const url = request.nextUrl.clone()
       url.pathname = "/login"

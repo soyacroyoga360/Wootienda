@@ -624,12 +624,6 @@ create policy "Reviews: public read active business"
   ));
 
 drop policy if exists "Reviews: public insert active business" on public.reviews;
-create policy "Reviews: public insert active business"
-  on public.reviews for insert
-  with check (exists (
-    select 1 from public.businesses b
-    where b.id = business_id and b.is_active = true
-  ));
 
 drop policy if exists "Reviews: owner delete" on public.reviews;
 create policy "Reviews: owner delete"
@@ -654,9 +648,10 @@ on conflict (id) do update set
   allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Business assets: public read" on storage.objects;
-create policy "Business assets: public read"
+drop policy if exists "Business assets: owner read" on storage.objects;
+create policy "Business assets: owner read"
   on storage.objects for select
-  using (bucket_id = 'business-assets');
+  using (bucket_id = 'business-assets' and (select auth.uid())::text = (storage.foldername(name))[1]);
 
 drop policy if exists "Business assets: auth upload own folder" on storage.objects;
 create policy "Business assets: auth upload own folder"
@@ -711,6 +706,9 @@ begin
 end;
 $$;
 
+-- Plan de IA: adicional a la licencia. Nadie lo tiene hasta que se active.
+alter table public.licenses add column if not exists ai_expires_at timestamptz;
+
 alter table public.licenses enable row level security;
 revoke insert, update, delete, truncate on public.licenses from anon, authenticated;
 
@@ -731,6 +729,69 @@ as $$
     where user_id = uid and expires_at > now()
   );
 $$;
+
+-- La IA requiere licencia vigente Y plan de IA vigente.
+create or replace function public.has_ai_plan(uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.licenses
+    where user_id = uid and expires_at > now() and ai_expires_at > now()
+  );
+$$;
+
+-- Límites del plan Pro: 30 categorías y 30 productos por categoría.
+create or replace function public.enforce_product_limits()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_category text := lower(trim(coalesce(new.category, '')));
+begin
+  if coalesce(auth.role(), '') <> 'authenticated' then
+    return new;
+  end if;
+  -- Editar otros campos de un producto existente no vuelve a contar.
+  if tg_op = 'UPDATE' and lower(trim(coalesce(old.category, ''))) = new_category then
+    return new;
+  end if;
+  -- Serializa las altas del mismo negocio para que no se salten el límite a la vez.
+  perform pg_advisory_xact_lock(hashtext(new.business_id::text));
+
+  if (
+    select count(*) from public.products
+    where business_id = new.business_id and lower(trim(coalesce(category, ''))) = new_category and id <> new.id
+  ) >= 30 then
+    raise exception 'Tu plan permite hasta 30 productos por categoría.' using errcode = '23514';
+  end if;
+
+  if new_category <> ''
+    and not exists (
+      select 1 from public.products
+      where business_id = new.business_id and lower(trim(coalesce(category, ''))) = new_category and id <> new.id
+    )
+    and (
+      select count(distinct lower(trim(category))) from public.products
+      where business_id = new.business_id and trim(coalesce(category, '')) <> '' and id <> new.id
+    ) >= 30
+  then
+    raise exception 'Tu plan permite hasta 30 categorías.' using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists products_plan_limits on public.products;
+create trigger products_plan_limits
+  before insert or update on public.products
+  for each row execute function public.enforce_product_limits();
 
 -- 'active' | 'unavailable' (sin licencia vigente) | 'missing'
 create or replace function public.store_status(store_slug text)
@@ -813,5 +874,36 @@ drop policy if exists "Business assets: license required to delete" on storage.o
 create policy "Business assets: license required to delete"
   on storage.objects as restrictive for delete to authenticated
   using (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())));
+
+-- El dueño no puede marcarse como verificado ni cambiar columnas de plan.
+create or replace function public.protect_business_columns()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if coalesce(auth.role(), '') = 'authenticated' then
+    if tg_op = 'INSERT' then
+      new.is_verified = false;
+      new.plan = 'free';
+    else
+      new.is_verified = old.is_verified;
+      new.plan = old.plan;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists businesses_protect_columns on public.businesses;
+create trigger businesses_protect_columns
+  before insert or update on public.businesses
+  for each row execute function public.protect_business_columns();
+
+-- Funciones internas que la web no llama: fuera de la API pública.
+revoke execute on function public.increment_business_stat(uuid, text) from public, anon, authenticated;
+revoke execute on function public.count_ai_generations_this_month(uuid) from public, anon, authenticated;
+revoke execute on function public.generate_slug_from_name(text) from public, anon, authenticated;
+grant execute on function public.increment_business_stat(uuid, text) to service_role;
 
 commit;

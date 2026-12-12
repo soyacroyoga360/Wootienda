@@ -5,7 +5,6 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
-        SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
     depends_on:
       kong:
         condition: service_started
@@ -20,6 +19,10 @@ services:
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       SUPABASE_INTERNAL_URL: http://kong:8000
+      SITE_URL: ${SITE_URL}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-Wootienda}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
     ports:
       - "${WEB_PORT:-3000}:3000"
     restart: unless-stopped
@@ -39,7 +42,8 @@ services:
       SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
       SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
     ports:
-      - "${STUDIO_PORT:-3001}:3000"
+      # Studio no tiene inicio de sesión: solo se accede por túnel SSH.
+      - "127.0.0.1:${STUDIO_PORT:-3001}:3000"
     restart: unless-stopped
 
   kong:
@@ -97,7 +101,10 @@ services:
       GOTRUE_JWT_EXP: ${JWT_EXPIRY:-3600}
       GOTRUE_JWT_SECRET: ${JWT_SECRET}
       GOTRUE_EXTERNAL_EMAIL_ENABLED: ${ENABLE_EMAIL_SIGNUP:-true}
-      GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-true}
+      GOTRUE_MAILER_AUTOCONFIRM: ${ENABLE_EMAIL_AUTOCONFIRM:-false}
+      # Kong pone X-Real-IP; sin esta cabecera GoTrue no limita intentos por IP.
+      GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-admin@example.com}
       GOTRUE_SMTP_HOST: ${SMTP_HOST:-inbucket}
       GOTRUE_SMTP_PORT: ${SMTP_PORT:-2500}
@@ -113,7 +120,7 @@ services:
         condition: service_healthy
     environment:
       PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
-      PGRST_DB_SCHEMAS: public,storage
+      PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${JWT_SECRET}
       PGRST_DB_USE_LEGACY_GUCS: "false"

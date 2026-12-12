@@ -58,7 +58,7 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("")
 
   // Business / license details
-  const { expiresAt, requireLicense } = useLicense()
+  const { expiresAt, requireLicense, hasAi, aiPriceLabel } = useLicense()
   const licenseStatus = getLicenseStatus(expiresAt)
   const [businessId, setBusinessId] = useState<string | null>(null)
   const [slug, setSlug] = useState("")
@@ -125,8 +125,8 @@ export default function SettingsPage() {
       return
     }
 
-    if (newPassword.length < 6) {
-      toast.error("La contraseña debe tener al menos 6 caracteres")
+    if (newPassword.length < 8) {
+      toast.error("La contraseña debe tener al menos 8 caracteres")
       return
     }
 
@@ -242,7 +242,7 @@ export default function SettingsPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-sm font-medium text-muted-foreground">Tu licencia</span>
+                  <span className="text-sm font-medium text-muted-foreground">Plan Pro</span>
                   <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_STYLE[licenseStatus]}`}>
                     {STATUS_LABEL[licenseStatus]}
                   </span>
@@ -258,6 +258,30 @@ export default function SettingsPage() {
                   Contactar soporte
                 </a>
               </Button>
+            </div>
+          </div>
+
+          {/* AI add-on */}
+          <div className="bg-card rounded-2xl border border-border/50 p-6 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-sm font-medium text-muted-foreground">Plan de IA</span>
+                  <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_STYLE[hasAi ? "active" : "pending"]}`}>
+                    {hasAi ? "Activo" : "No incluido"}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Descripciones, imágenes y lectura de PDF con IA. Es adicional al plan Pro: {aiPriceLabel}.
+                </p>
+              </div>
+              {!hasAi && (
+                <Button variant="outline" asChild>
+                  <a href={supportUrl(`Hola, quiero el plan de IA para mi Wootienda. Mi cuenta: ${email}`)} target="_blank" rel="noreferrer">
+                    Solicitar plan de IA
+                  </a>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -381,7 +405,7 @@ export default function SettingsPage() {
                   <Input
                     id="new-password"
                     type="password"
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="pl-10"
@@ -433,9 +457,11 @@ export default function SettingsPage() {
                   Se eliminará permanentemente tu negocio, productos, enlaces y todos los datos asociados sin posibilidad de recuperación.
                 </p>
               </div>
-              <Button variant="destructive" size="sm" className="shrink-0" onClick={() => toast.error("Función desactivada para demostraciones.")}>
-                <Trash2 className="size-4" />
-                Eliminar
+              <Button variant="destructive" size="sm" className="shrink-0" asChild>
+                <a href={supportUrl(`Hola, quiero eliminar mi cuenta de Wootienda. Mi cuenta: ${email}`)} target="_blank" rel="noreferrer">
+                  <Trash2 className="size-4" />
+                  Solicitar
+                </a>
               </Button>
             </div>
           </div>

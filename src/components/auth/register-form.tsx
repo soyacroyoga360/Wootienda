@@ -51,7 +51,7 @@ const registerSchema = z
         "Solo letras minúsculas, números y guiones"
       ),
     email: z.string().email("Ingresa un email válido"),
-    password: z.string().min(6, "Mínimo 6 caracteres"),
+    password: z.string().min(8, "Mínimo 8 caracteres"),
     confirmPassword: z.string().min(6, "Confirma tu contraseña"),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -199,19 +199,6 @@ export function RegisterForm({ currency, initialCycle }: RegisterFormProps) {
           description: "Revisa tu email para confirmar tu cuenta.",
         })
       }
-
-      // Send welcome email in background
-      fetch("/api/emails/welcome", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: data.email,
-          name: data.fullName,
-          businessSlug: formatSlug(data.username),
-        }),
-      }).catch((err) => console.error("Error sending welcome email:", err))
     } catch {
       toast.error("Error inesperado. Intenta de nuevo.")
     } finally {
@@ -416,7 +403,7 @@ export function RegisterForm({ currency, initialCycle }: RegisterFormProps) {
             <Input
               id="password"
               type="password"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 8 caracteres"
               className="pl-10"
               {...register("password")}
             />
@@ -456,17 +443,6 @@ export function RegisterForm({ currency, initialCycle }: RegisterFormProps) {
           )}
           {isLoading ? "Creando cuenta..." : "Crear cuenta"}
         </Button>
-
-        <p className="text-xs text-center text-muted-foreground">
-          Al registrarte, aceptas nuestros{" "}
-          <Link href="/terms" className="text-primary hover:underline">
-            Términos de servicio
-          </Link>{" "}
-          y{" "}
-          <Link href="/privacy" className="text-primary hover:underline">
-            Política de privacidad
-          </Link>
-        </p>
       </form>
 
       {/* Footer */}

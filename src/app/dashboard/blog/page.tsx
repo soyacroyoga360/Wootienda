@@ -1,4 +1,6 @@
 import Link from "next/link"
+import { notFound } from "next/navigation"
+import { getAdminUser } from "@/lib/admin"
 import { formatBlogDate, getAllBlogPosts } from "@/lib/blog"
 import { BookOpenText, FileText, FolderOpen, Plus } from "lucide-react"
 
@@ -6,7 +8,10 @@ export const metadata = {
   title: "Blog",
 }
 
-export default function DashboardBlogPage() {
+export default async function DashboardBlogPage() {
+  // Herramienta editorial de la plataforma, no del cliente.
+  if (!(await getAdminUser())) notFound()
+
   const posts = getAllBlogPosts({ includeDrafts: true })
   const publishedCount = posts.filter((post) => post.published).length
 

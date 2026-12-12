@@ -29,7 +29,7 @@ async function loadUsers(): Promise<AdminUser[]> {
 
   const [businesses, licenses] = await Promise.all([
     db.from("businesses").select("user_id, business_name, slug, phone, whatsapp"),
-    db.from("licenses").select("user_id, expires_at, billing_cycle"),
+    db.from("licenses").select("user_id, expires_at, billing_cycle, ai_expires_at"),
   ])
   if (businesses.error) throw businesses.error
   if (licenses.error) throw licenses.error
@@ -52,6 +52,7 @@ async function loadUsers(): Promise<AdminUser[]> {
       createdAt: user.created_at,
       expiresAt: license?.expires_at ?? null,
       cycle: license?.billing_cycle ?? null,
+      aiExpiresAt: license?.ai_expires_at ?? null,
       requestedCycle: metadata?.billing_cycle ? parseCycle(metadata.billing_cycle) : null,
     }
   })
@@ -84,7 +85,7 @@ export default async function AdminPage() {
             <ShieldCheck className="size-6 text-primary" />
             <h1 className="text-3xl font-bold tracking-tight">Administrador</h1>
           </div>
-          <p className="text-muted-foreground">Gestiona los usuarios y el tiempo de sus licencias.</p>
+          <p className="text-muted-foreground">Gestiona los usuarios y el tiempo de su plan Pro. El plan de IA se cobra aparte.</p>
         </div>
 
         <AdminPanel users={users} />

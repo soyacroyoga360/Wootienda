@@ -241,7 +241,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
     return (
       <div
         className="relative min-h-screen flex flex-col items-center justify-between py-12 px-4 select-none overflow-hidden bg-cover bg-center"
-        style={{ backgroundImage: `url(${business.banner_url})`, fontFamily }}
+        style={{ backgroundImage: `url(${JSON.stringify(business.banner_url)})`, fontFamily }}
       >
         <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
 

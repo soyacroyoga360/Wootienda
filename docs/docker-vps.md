@@ -78,7 +78,7 @@ Servicios publicados por defecto:
 
 - App Next.js: `http://localhost:3000`
 - Supabase API: `http://localhost:8000`
-- Supabase Studio: `http://localhost:3001`
+- Supabase Studio: `http://localhost:3001` (solo desde el propio servidor; desde tu equipo: `ssh -L 3001:localhost:3001 usuario@servidor`)
 
 En el VPS reemplaza `localhost` por tu IP o dominio.
 

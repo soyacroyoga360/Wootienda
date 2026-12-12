@@ -21,6 +21,21 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   // Lee sus bases de datos desde su propia carpeta: no se puede empaquetar.
   serverExternalPackages: ['geoip-country'],
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+    ]
+  },
   // sharp's runtime deps are handled by a dedicated Docker stage instead
   // (outputFileTracingIncludes did not fix it under Turbopack — see Dockerfile).
   images: {
@@ -28,11 +43,6 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
-      },
-      {
-        // Supabase Cloud, if that's ever what NEXT_PUBLIC_SUPABASE_URL points to.
-        protocol: 'https',
-        hostname: '**.supabase.co',
       },
       ...(supabaseRemotePattern ? [supabaseRemotePattern] : []),
     ],

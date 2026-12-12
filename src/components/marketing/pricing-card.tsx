@@ -2,8 +2,9 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { Check, Star } from "lucide-react"
+import { Check, Sparkles, Star } from "lucide-react"
 import {
+  AI_PRICE,
   annualSavings,
   CYCLE_PERIOD,
   formatPrice,
@@ -17,9 +18,7 @@ const features = [
   "Hasta 30 categorías",
   "Hasta 30 productos por categoría",
   "Todos los temas visuales",
-  "Generación de descripciones con IA",
-  "Generación de imágenes de productos con IA",
-  "Importación de productos desde CSV o PDF",
+  "Importación de productos desde CSV",
   "Tu propia URL wootienda.com/tu-negocio",
 ]
 
@@ -96,6 +95,20 @@ export function PricingCard({ currency }: { currency: Currency }) {
             </li>
           ))}
         </ul>
+      </div>
+
+      {/* Plan de IA: se cobra aparte */}
+      <div className="mt-4 flex items-start gap-3 rounded-2xl border border-border/50 bg-card p-5">
+        <Sparkles className="size-5 text-primary shrink-0 mt-0.5" />
+        <div className="text-sm">
+          <p className="font-semibold">
+            Plan de IA (adicional): {formatPrice(AI_PRICE[currency], currency)}/mes
+          </p>
+          <p className="text-muted-foreground">
+            Descripciones e imágenes de productos y lectura de catálogos en PDF. No está incluido en el plan Pro; se
+            solicita aparte.
+          </p>
+        </div>
       </div>
     </div>
   )

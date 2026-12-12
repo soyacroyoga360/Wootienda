@@ -4,3 +4,7 @@ allowBuilds:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+# Versiones parcheadas de dependencias transitivas
+overrides:
+  ip-address: ^10.3.1
+  browserslist: ^4.28.7

@@ -13,7 +13,7 @@ export function Header() {
 
   // Don't show header on dashboard or auth pages
   const hiddenPaths = ["/dashboard", "/admin", "/login", "/register"]
-  if (hiddenPaths.some((p) => pathname.startsWith(p))) return null
+  if (hiddenPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/80 backdrop-blur-xl">

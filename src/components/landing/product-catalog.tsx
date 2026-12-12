@@ -179,19 +179,18 @@ export function ProductCatalog({
     setIsSendingLead(true)
     try {
       if (businessEmail) {
-        await fetch("/api/emails/inquiry", {
+        // Sin await: si se espera, el navegador bloquea la ventana de WhatsApp.
+        fetch("/api/emails/inquiry", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          keepalive: true,
           body: JSON.stringify({
-            businessEmail,
-            businessName,
+            productId: selectedProduct.id,
             customerName,
             customerPhone,
             customerEmail,
-            productName: selectedProduct.name,
-            productPrice: selectedProduct.price,
           }),
-        })
+        }).catch((err) => console.error("Error sending lead email:", err))
       }
     } catch (err) {
       console.error("Error sending lead email:", err)

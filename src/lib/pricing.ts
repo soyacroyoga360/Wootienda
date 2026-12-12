@@ -9,6 +9,10 @@ export const PRICES: Record<Currency, Record<BillingCycle, number>> = {
 
 export const PLAN_NAME = "Pro"
 
+// Plan de IA, adicional y mensual. A diferencia del plan Pro, los pesos son la
+// conversión de los US$20 (1 USD ≈ 3.506 COP, 12-12-2026, redondeado).
+export const AI_PRICE: Record<Currency, number> = { COP: 70_000, USD: 20 }
+
 export const CYCLE_LABEL: Record<BillingCycle, string> = {
   monthly: "mensual",
   annual: "anual",

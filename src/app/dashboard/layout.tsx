@@ -3,6 +3,7 @@ import { LicenseProvider } from "@/components/dashboard/license-provider"
 import { createClient } from "@/lib/supabase/server"
 import { isAdminEmail } from "@/lib/admin"
 import { CYCLE_LABEL, parseCycle } from "@/lib/pricing"
+import { getVisitorCurrency } from "@/lib/geo"
 
 export const metadata = {
   title: {
@@ -21,6 +22,8 @@ export default async function DashboardLayout({
   let email = ""
   let requestedCycle = CYCLE_LABEL.monthly
   let isAdmin = false
+  let aiExpiresAt: string | null = null
+  const currency = await getVisitorCurrency()
   try {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -31,10 +34,11 @@ export default async function DashboardLayout({
 
       const { data: license } = await supabase
         .from("licenses")
-        .select("expires_at")
+        .select("expires_at, ai_expires_at")
         .eq("user_id", user.id)
         .maybeSingle()
       expiresAt = license?.expires_at ?? null
+      aiExpiresAt = license?.ai_expires_at ?? null
 
       const { data: business } = await supabase
         .from("businesses")
@@ -54,7 +58,7 @@ export default async function DashboardLayout({
       <DashboardSidebar initialSlug={businessSlug} isAdmin={isAdmin} />
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <LicenseProvider key={expiresAt ?? "sin-licencia"} expiresAt={expiresAt} email={email} requestedCycle={requestedCycle}>
+          <LicenseProvider key={expiresAt ?? "sin-licencia"} expiresAt={expiresAt} email={email} requestedCycle={requestedCycle} aiExpiresAt={aiExpiresAt} currency={currency}>
             {children}
           </LicenseProvider>
         </div>

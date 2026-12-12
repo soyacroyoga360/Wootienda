@@ -136,7 +136,7 @@ export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false 
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.map((item) => {
+          {navItems.filter((item) => isAdmin || item.href !== "/dashboard/blog").map((item) => {
             const isActive =
               pathname === item.href ||
               (item.href !== "/dashboard" && pathname.startsWith(item.href))

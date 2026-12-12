@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server"
-import { requireActiveLicense } from "@/lib/ai/plan"
+import { requireAiPlan } from "@/lib/ai/plan"
 import { generateProductImage } from "@/lib/ai/products"
 import { GeminiError, IMAGE_MODEL } from "@/lib/ai/gemini"
 import { optimizeToWebp } from "@/lib/image"
 
 export async function POST(request: Request) {
-  const gate = await requireActiveLicense()
+  const gate = await requireAiPlan()
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
 
   const body = await request.json().catch(() => null)
-  const productName = typeof body?.productName === "string" ? body.productName.trim() : ""
+  const productName = typeof body?.productName === "string" ? body.productName.trim().slice(0, 150) : ""
   if (!productName) {
     return NextResponse.json({ error: "Falta el nombre del producto" }, { status: 400 })
   }
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const { base64 } = await generateProductImage({
       productName,
-      description: typeof body?.description === "string" ? body.description.trim() : undefined,
+      description: typeof body?.description === "string" ? body.description.trim().slice(0, 1000) : undefined,
       businessCategory: gate.business.category,
     })
 

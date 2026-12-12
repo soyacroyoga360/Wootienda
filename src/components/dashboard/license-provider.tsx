@@ -3,14 +3,19 @@
 import { createContext, useCallback, useContext, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { AlertTriangle, Lock, MessageCircle, X } from "lucide-react"
+import { AlertTriangle, Lock, MessageCircle, Sparkles, X } from "lucide-react"
 import { daysLeft, formatDate, getLicenseStatus, isLicenseActive, type LicenseStatus } from "@/lib/license"
 import { supportUrl } from "@/lib/support"
+import { AI_PRICE, formatPrice, type Currency } from "@/lib/pricing"
 
 interface LicenseContextValue {
   expiresAt: string | null
   /** Devuelve true si puede modificar; si no, abre el aviso y devuelve false. */
   requireLicense: () => boolean
+  hasAi: boolean
+  aiPriceLabel: string
+  /** Como requireLicense, pero además exige el plan de IA. */
+  requireAi: () => boolean
 }
 
 const LicenseContext = createContext<LicenseContextValue | null>(null)
@@ -25,10 +30,19 @@ interface LicenseProviderProps {
   expiresAt: string | null
   email: string
   requestedCycle: string
+  aiExpiresAt: string | null
+  currency: Currency
   children: React.ReactNode
 }
 
-export function LicenseProvider({ expiresAt, email, requestedCycle, children }: LicenseProviderProps) {
+export function LicenseProvider({
+  expiresAt,
+  email,
+  requestedCycle,
+  aiExpiresAt,
+  currency,
+  children,
+}: LicenseProviderProps) {
   const router = useRouter()
   // El layout monta este componente con key={expiresAt}: al renovar, se reinicia.
   const [status, setStatus] = useState<LicenseStatus>(() => getLicenseStatus(expiresAt))
@@ -41,6 +55,17 @@ export function LicenseProvider({ expiresAt, email, requestedCycle, children }: 
     return false
   }, [expiresAt])
 
+  const [isAiOpen, setIsAiOpen] = useState(false)
+  const hasAi = isLicenseActive(expiresAt) && isLicenseActive(aiExpiresAt)
+  const aiPriceLabel = `${formatPrice(AI_PRICE[currency], currency)}/mes`
+  const requireAi = useCallback(() => {
+    if (!requireLicense()) return false
+    if (isLicenseActive(aiExpiresAt)) return true
+    setIsAiOpen(true)
+    return false
+  }, [aiExpiresAt, requireLicense])
+  const aiWhatsapp = supportUrl(`Hola, quiero el plan de IA para mi Wootienda. Mi cuenta: ${email}`)
+
   const isPending = status === "pending"
   const blocked = isPending || status === "expired"
   const title = isPending ? "Activa tu licencia" : "Tu licencia venció"
@@ -52,7 +77,7 @@ export function LicenseProvider({ expiresAt, email, requestedCycle, children }: 
   )
 
   return (
-    <LicenseContext.Provider value={{ expiresAt, requireLicense }}>
+    <LicenseContext.Provider value={{ expiresAt, requireLicense, hasAi, aiPriceLabel, requireAi }}>
       {blocked && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-2xl border border-destructive/20 bg-destructive/5 mb-6">
           <Lock className="size-5 text-destructive shrink-0" />
@@ -112,6 +137,45 @@ export function LicenseProvider({ expiresAt, email, requestedCycle, children }: 
               </Button>
               <Button variant="outline" className="w-full" onClick={() => router.refresh()}>
                 Ya me activaron, actualizar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isAiOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ai-title"
+            className="bg-card w-full max-w-md rounded-2xl border border-border shadow-2xl p-6 flex flex-col items-center text-center animate-in fade-in-50 zoom-in-95 duration-200 relative"
+          >
+            <button
+              onClick={() => setIsAiOpen(false)}
+              aria-label="Cerrar"
+              className="absolute top-4 right-4 p-1.5 text-muted-foreground hover:text-foreground rounded-lg transition-colors"
+            >
+              <X className="size-4" />
+            </button>
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-4">
+              <Sparkles className="size-7" />
+            </div>
+            <h3 id="ai-title" className="text-xl font-bold mb-2">La IA es un plan adicional</h3>
+            <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+              Las descripciones e imágenes con IA y la lectura de catálogos en PDF no están incluidas en tu plan Pro.
+              Solicita el plan de IA con soporte para activarlas.
+            </p>
+            <p className="text-3xl font-extrabold tracking-tight mb-6">{aiPriceLabel}</p>
+            <div className="w-full space-y-3">
+              <Button asChild className="w-full">
+                <a href={aiWhatsapp} target="_blank" rel="noreferrer">
+                  <MessageCircle className="size-4" />
+                  Solicitar plan de IA
+                </a>
+              </Button>
+              <Button variant="outline" className="w-full" onClick={() => setIsAiOpen(false)}>
+                Ahora no
               </Button>
             </div>
           </div>

@@ -40,7 +40,7 @@ export default async function HomePage({
       icon: Sparkles,
       title: "Contenido con IA",
       description:
-        "Genera descripciones de productos, textos de landing y más con inteligencia artificial.",
+        "Con el plan de IA adicional, genera descripciones e imágenes de tus productos.",
     },
     {
       icon: Link2,
@@ -106,8 +106,7 @@ export default async function HomePage({
               {/* Subtitle */}
               <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
                 Registra tu negocio, personaliza tu landing y empieza a vender.
-                Con herramientas de IA para generar contenido profesional al
-                instante.
+                Suma el plan de IA cuando quieras generar contenido al instante.
               </p>
 
               {/* CTAs */}

@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server"
-import { requireActiveLicense } from "@/lib/ai/plan"
+import { requireAiPlan } from "@/lib/ai/plan"
 import { generateProductDescription } from "@/lib/ai/products"
 import { GeminiError, TEXT_MODEL } from "@/lib/ai/gemini"
 
 export async function POST(request: Request) {
-  const gate = await requireActiveLicense()
+  const gate = await requireAiPlan()
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
 
   const body = await request.json().catch(() => null)
-  const productName = typeof body?.productName === "string" ? body.productName.trim() : ""
+  const productName = typeof body?.productName === "string" ? body.productName.trim().slice(0, 150) : ""
   if (!productName) {
     return NextResponse.json({ error: "Falta el nombre del producto" }, { status: 400 })
   }
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       productName,
       businessName: gate.business.business_name,
       businessCategory: gate.business.category,
-      existingDescription: typeof body?.existingDescription === "string" ? body.existingDescription.trim() : undefined,
+      existingDescription: typeof body?.existingDescription === "string" ? body.existingDescription.trim().slice(0, 1000) : undefined,
     })
 
     await gate.supabase.from("ai_generations").insert({
