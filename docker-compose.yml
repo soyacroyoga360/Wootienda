@@ -19,6 +19,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GOOGLE_PLACES_API_KEY: ${GOOGLE_PLACES_API_KEY}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      SUPABASE_INTERNAL_URL: http://kong:8000
     ports:
       - "${WEB_PORT:-3000}:3000"
     restart: unless-stopped
