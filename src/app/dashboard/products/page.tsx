@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { BusinessUpgradeModal } from "@/components/dashboard/business-upgrade-modal"
+import { useLicense } from "@/components/dashboard/license-provider"
 import { toast } from "sonner"
 import {
   Package,
@@ -28,7 +28,6 @@ import {
   UploadCloud,
   CircleAlert,
   CheckCircle2,
-  Crown,
   PackageOpen,
   X,
   Loader2,
@@ -136,9 +135,8 @@ export default function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const [businessId, setBusinessId] = useState<string | null>(null)
-  const [businessPlan, setBusinessPlan] = useState("free")
+  const { requireLicense } = useLicense()
   const [userId, setUserId] = useState<string | null>(null)
-  const isBusinessPlan = businessPlan === "business"
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -158,8 +156,6 @@ export default function ProductsPage() {
   // AI generation states
   const [isGeneratingText, setIsGeneratingText] = useState(false)
   const [isGeneratingImage, setIsGeneratingImage] = useState(false)
-  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false)
-  const [upgradeFeature, setUpgradeFeature] = useState("")
 
   // Manual image upload state
   const [isUploadingImage, setIsUploadingImage] = useState(false)
@@ -173,11 +169,6 @@ export default function ProductsPage() {
   const [isImporting, setIsImporting] = useState(false)
   const [importProgress, setImportProgress] = useState<ImportRowStatus[]>([])
   const [isParsingPdf, setIsParsingPdf] = useState(false)
-
-  const openUpgradeModal = (feature: string) => {
-    setUpgradeFeature(feature)
-    setIsUpgradeOpen(true)
-  }
 
   const reloadProducts = async (bizId: string) => {
     const { data: productsData } = await supabase
@@ -199,13 +190,12 @@ export default function ProductsPage() {
         // 1. Get business
         const { data: business } = await supabase
           .from("businesses")
-          .select("id, plan")
+          .select("id")
           .eq("user_id", user.id)
           .maybeSingle()
 
         if (business) {
           setBusinessId(business.id)
-          setBusinessPlan(business.plan || "free")
           await reloadProducts(business.id)
         }
       } catch (err) {
@@ -220,6 +210,7 @@ export default function ProductsPage() {
   }, [supabase])
 
   const openAddModal = () => {
+    if (!requireLicense()) return
     setEditingProduct(null)
     setFormName("")
     setFormDescription("")
@@ -233,6 +224,7 @@ export default function ProductsPage() {
   }
 
   const openEditModal = (product: Product) => {
+    if (!requireLicense()) return
     setEditingProduct(product)
     setFormName(product.name || "")
     setFormDescription(product.description || "")
@@ -246,6 +238,7 @@ export default function ProductsPage() {
   }
 
   const handleDelete = async (product: Product) => {
+    if (!requireLicense()) return
     if (!confirm(`¿Estás seguro de eliminar "${product.name}"?`)) return
     
     try {
@@ -282,6 +275,7 @@ export default function ProductsPage() {
   const clearSelection = () => setSelectedIds(new Set())
 
   const handleBulkDelete = async () => {
+    if (!requireLicense()) return
     if (selectedIds.size === 0) return
     const count = selectedIds.size
     if (!confirm(`¿Eliminar ${count} producto${count === 1 ? "" : "s"} seleccionado${count === 1 ? "" : "s"}? Esta acción no se puede deshacer.`)) {
@@ -307,6 +301,7 @@ export default function ProductsPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!requireLicense()) return
     if (!businessId) {
       toast.error("Error: No se encontró el ID de tu negocio.")
       return
@@ -371,12 +366,9 @@ export default function ProductsPage() {
 
   // AI: generate/improve description, category and suggested price
   const handleAIGenerate = async () => {
+    if (!requireLicense()) return
     if (!formName.trim()) {
       toast.error("Escribe un nombre de producto para generar detalles con IA")
-      return
-    }
-    if (!isBusinessPlan) {
-      openUpgradeModal("La generación de descripciones con IA")
       return
     }
 
@@ -408,12 +400,9 @@ export default function ProductsPage() {
 
   // AI: generate a product photo and upload it to storage
   const handleAIGenerateImage = async () => {
+    if (!requireLicense()) return
     if (!formName.trim()) {
       toast.error("Escribe un nombre de producto para generar una imagen con IA")
-      return
-    }
-    if (!isBusinessPlan) {
-      openUpgradeModal("La generación de imágenes con IA")
       return
     }
 
@@ -445,7 +434,7 @@ export default function ProductsPage() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
-    if (!file) return
+    if (!file || !requireLicense()) return
 
     if (!userId) {
       toast.error("No se encontró tu sesión, recarga la página e intenta de nuevo")
@@ -486,10 +475,7 @@ export default function ProductsPage() {
 
   // CSV/PDF import
   const openCsvModal = () => {
-    if (!isBusinessPlan) {
-      openUpgradeModal("La importación de productos desde CSV o PDF")
-      return
-    }
+    if (!requireLicense()) return
     setCsvFileName("")
     setCsvRows([])
     setImportProgress([])
@@ -580,6 +566,7 @@ export default function ProductsPage() {
   }
 
   const handleRunImport = async () => {
+    if (!requireLicense()) return
     if (!businessId || csvRows.length === 0) return
 
     setIsImporting(true)
@@ -687,7 +674,6 @@ export default function ProductsPage() {
           <Button size="lg" variant="outline" onClick={openCsvModal}>
             <FileSpreadsheet className="size-4" />
             Importar CSV/PDF
-            {!isBusinessPlan && <Crown className="size-3.5 text-pink-500" />}
           </Button>
           <Button size="lg" onClick={openAddModal}>
             <Plus className="size-4" />
@@ -945,7 +931,6 @@ export default function ProductsPage() {
                       <Sparkles className="size-3.5" />
                     )}
                     {isGeneratingText ? "Generando..." : "Generar detalles con IA"}
-                    {!isBusinessPlan && <Crown className="size-3 text-pink-500" />}
                   </button>
                 </div>
                 <Input
@@ -1030,7 +1015,6 @@ export default function ProductsPage() {
                       <Wand2 className="size-3.5" />
                     )}
                     {isGeneratingImage ? "Generando..." : "Generar imagen con IA"}
-                    {!isBusinessPlan && <Crown className="size-3 text-pink-500" />}
                   </button>
                 </div>
                 {formImageUrl ? (
@@ -1285,8 +1269,6 @@ export default function ProductsPage() {
           </div>
         </div>
       )}
-
-      <BusinessUpgradeModal open={isUpgradeOpen} onClose={() => setIsUpgradeOpen(false)} feature={upgradeFeature} />
     </>
   )
 }

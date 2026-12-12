@@ -148,6 +148,7 @@ create trigger products_updated_at
 
 -- Google Business Profile link, for pulling the real rating on the landing page
 alter table public.businesses add column if not exists google_place_id varchar(255);
+alter table public.businesses add column if not exists typography varchar(50) default 'default';
 
 -- Reviews left directly by visitors on the public landing page
 create table if not exists public.reviews (
@@ -388,6 +389,7 @@ begin
     end as similarity
   from public.businesses b
   where b.is_active = true
+    and public.has_active_license(b.user_id)
     and (
       coalesce(search_term, '') = ''
       or (b.business_name || ' ' || coalesce(b.description, '') || ' ' || coalesce(b.city, '') || ' ' || coalesce(b.country, '')) % search_term
@@ -684,5 +686,132 @@ create policy "Business assets: auth delete own files"
     bucket_id = 'business-assets'
     and (select auth.uid())::text = (storage.foldername(name))[1]
   );
+
+-- ============================================================
+-- Licencias
+-- Solo el service role (panel /admin) puede escribir aquí.
+-- ============================================================
+
+-- La primera vez que se crea la tabla, las cuentas existentes reciben 30 días
+-- para que sus tiendas no se apaguen al desplegar.
+do $$
+begin
+  if to_regclass('public.licenses') is null then
+    create table public.licenses (
+      user_id uuid primary key references auth.users(id) on delete cascade,
+      expires_at timestamptz,
+      billing_cycle varchar(10),
+      updated_by varchar(255),
+      updated_at timestamptz not null default now(),
+      constraint licenses_billing_cycle_check check (billing_cycle in ('monthly', 'annual'))
+    );
+    insert into public.licenses (user_id, expires_at)
+    select user_id, now() + interval '30 days' from public.businesses;
+  end if;
+end;
+$$;
+
+alter table public.licenses enable row level security;
+revoke insert, update, delete, truncate on public.licenses from anon, authenticated;
+
+drop policy if exists "Licenses: owner read" on public.licenses;
+create policy "Licenses: owner read"
+  on public.licenses for select
+  using ((select auth.uid()) = user_id);
+
+create or replace function public.has_active_license(uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.licenses
+    where user_id = uid and expires_at > now()
+  );
+$$;
+
+-- 'active' | 'unavailable' (sin licencia vigente) | 'missing'
+create or replace function public.store_status(store_slug text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (
+      select case when public.has_active_license(b.user_id) then 'active' else 'unavailable' end
+      from public.businesses b
+      where b.slug = store_slug
+    ),
+    'missing'
+  );
+$$;
+
+-- Bloquea las escrituras de usuarios sin licencia, con un error explícito.
+create or replace function public.enforce_license()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(auth.role(), '') = 'authenticated' and not public.has_active_license(auth.uid()) then
+    raise exception 'Tu licencia no está activa. Comunícate con soporte para renovarla.'
+      using errcode = '42501';
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['businesses', 'product_categories', 'products', 'social_links'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_require_license', t);
+    execute format(
+      'create trigger %I before insert or update or delete on public.%I for each row execute function public.enforce_license()',
+      t || '_require_license', t
+    );
+  end loop;
+end;
+$$;
+
+drop trigger if exists reviews_require_license on public.reviews;
+create trigger reviews_require_license
+  before update or delete on public.reviews
+  for each row execute function public.enforce_license();
+
+drop trigger if exists ai_generations_require_license on public.ai_generations;
+create trigger ai_generations_require_license
+  before insert on public.ai_generations
+  for each row execute function public.enforce_license();
+
+-- La tienda pública solo se muestra con licencia vigente.
+drop policy if exists "Businesses: public read active" on public.businesses;
+create policy "Businesses: public read active"
+  on public.businesses for select
+  using (is_active = true and public.has_active_license(user_id));
+
+drop policy if exists "Business assets: license required to upload" on storage.objects;
+create policy "Business assets: license required to upload"
+  on storage.objects as restrictive for insert to authenticated
+  with check (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())));
+
+drop policy if exists "Business assets: license required to update" on storage.objects;
+create policy "Business assets: license required to update"
+  on storage.objects as restrictive for update to authenticated
+  using (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())));
+
+drop policy if exists "Business assets: license required to delete" on storage.objects;
+create policy "Business assets: license required to delete"
+  on storage.objects as restrictive for delete to authenticated
+  using (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())));
 
 commit;

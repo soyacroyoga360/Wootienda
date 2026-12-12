@@ -13,6 +13,16 @@ import { Label } from "@/components/ui/label"
 import { Logo } from "@/components/shared/logo"
 import { toast } from "sonner"
 import {
+  CYCLE_LABEL,
+  CYCLE_PERIOD,
+  formatPrice,
+  PLAN_NAME,
+  PRICES,
+  type BillingCycle,
+  type Currency,
+} from "@/lib/pricing"
+import { supportUrl } from "@/lib/support"
+import {
   User,
   AtSign,
   Mail,
@@ -23,6 +33,7 @@ import {
   X,
   ArrowLeft,
   Globe,
+  MessageCircle,
 } from "lucide-react"
 
 const registerSchema = z
@@ -71,7 +82,13 @@ const RESERVED_SLUGS = [
   "support",
 ]
 
-export function RegisterForm() {
+interface RegisterFormProps {
+  currency: Currency
+  initialCycle: BillingCycle
+}
+
+export function RegisterForm({ currency, initialCycle }: RegisterFormProps) {
+  const [cycle, setCycle] = useState<BillingCycle>(initialCycle)
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
   const [slugStatus, setSlugStatus] = useState<
@@ -122,19 +139,18 @@ export function RegisterForm() {
       setSlugStatus("checking")
 
       try {
-        const { data, error } = await supabase
-          .from("businesses")
-          .select("slug")
-          .eq("slug", formatted)
-          .maybeSingle()
+        // RPC en vez de SELECT: las tiendas ocultas por licencia también ocupan su URL.
+        const { data, error } = await supabase.rpc("check_slug_availability", {
+          slug_to_check: formatted,
+        })
 
         if (error) {
-          // Table might not exist yet — treat as available
+          // Si la consulta falla, la base resuelve el duplicado al registrar
           setSlugStatus("available")
           return
         }
 
-        setSlugStatus(data ? "taken" : "available")
+        setSlugStatus(data ? "available" : "taken")
       } catch {
         setSlugStatus("available")
       }
@@ -152,13 +168,14 @@ export function RegisterForm() {
   async function onSubmit(data: RegisterFormData) {
     setIsLoading(true)
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data: signUp, error } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
         options: {
           data: {
             full_name: data.fullName,
             username: formatSlug(data.username),
+            billing_cycle: cycle,
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -171,10 +188,17 @@ export function RegisterForm() {
         return
       }
 
-      setEmailSent(true)
-      toast.success("¡Cuenta creada!", {
-        description: "Revisa tu email para confirmar tu cuenta.",
-      })
+      if (signUp.session) {
+        // Sin confirmación por correo: la sesión ya quedó abierta.
+        toast.success("¡Cuenta creada!")
+        router.push("/dashboard")
+        router.refresh()
+      } else {
+        setEmailSent(true)
+        toast.success("¡Cuenta creada!", {
+          description: "Revisa tu email para confirmar tu cuenta.",
+        })
+      }
 
       // Send welcome email in background
       fetch("/api/emails/welcome", {
@@ -214,7 +238,20 @@ export function RegisterForm() {
             wootienda.com/{formatSlug(username || "")}
           </span>
         </p>
-        <Button variant="outline" asChild>
+        <p className="text-sm text-muted-foreground mb-4">
+          Después de confirmar, activa tu licencia {CYCLE_LABEL[cycle]} con soporte.
+        </p>
+        <Button className="w-full mb-3" asChild>
+          <a
+            href={supportUrl(`Hola, quiero activar mi licencia ${CYCLE_LABEL[cycle]} de Wootienda.`)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle className="size-4" />
+            Activar por WhatsApp
+          </a>
+        </Button>
+        <Button variant="outline" className="w-full" asChild>
           <Link href="/login">
             <ArrowLeft className="size-4" />
             Ir a iniciar sesión
@@ -246,6 +283,32 @@ export function RegisterForm() {
         <p className="text-muted-foreground">
           Registra tu negocio y obtén tu landing en minutos
         </p>
+      </div>
+
+      {/* Plan elegido */}
+      <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 mb-6">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <span className="text-sm font-semibold">Plan {PLAN_NAME}</span>
+          <span className="text-sm">
+            <span className="text-lg font-extrabold">{formatPrice(PRICES[currency][cycle], currency)}</span>
+            <span className="text-muted-foreground">{CYCLE_PERIOD[cycle]}</span>
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {(["monthly", "annual"] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCycle(c)}
+              aria-pressed={cycle === c}
+              className={`rounded-lg border py-2 text-xs font-semibold capitalize transition-all cursor-pointer ${
+                cycle === c ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground"
+              }`}
+            >
+              {CYCLE_LABEL[c]}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Form */}
@@ -391,7 +454,7 @@ export function RegisterForm() {
           ) : (
             <UserPlus className="size-4" />
           )}
-          {isLoading ? "Creando cuenta..." : "Crear cuenta gratis"}
+          {isLoading ? "Creando cuenta..." : "Crear cuenta"}
         </Button>
 
         <p className="text-xs text-center text-muted-foreground">

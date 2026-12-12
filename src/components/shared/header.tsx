@@ -12,7 +12,7 @@ export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
   // Don't show header on dashboard or auth pages
-  const hiddenPaths = ["/dashboard", "/login", "/register"]
+  const hiddenPaths = ["/dashboard", "/admin", "/login", "/register"]
   if (hiddenPaths.some((p) => pathname.startsWith(p))) return null
 
   return (
@@ -51,7 +51,7 @@ export function Header() {
           <Button size="sm" asChild>
             <Link href="/register">
               <Sparkles className="size-4" />
-              Empezar gratis
+              Crear mi tienda
             </Link>
           </Button>
         </div>
@@ -100,7 +100,7 @@ export function Header() {
               <Button className="w-full" asChild>
                 <Link href="/register" onClick={() => setIsMenuOpen(false)}>
                   <Sparkles className="size-4" />
-                  Empezar gratis
+                  Crear mi tienda
                 </Link>
               </Button>
             </div>

@@ -19,6 +19,8 @@ const supabaseRemotePattern = (() => {
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Lee sus bases de datos desde su propia carpeta: no se puede empaquetar.
+  serverExternalPackages: ['geoip-country'],
   // sharp's runtime deps are handled by a dedicated Docker stage instead
   // (outputFileTracingIncludes did not fix it under Turbopack — see Dockerfile).
   images: {

@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { useLicense } from "@/components/dashboard/license-provider"
+import { formatDate, getLicenseStatus, STATUS_LABEL, STATUS_STYLE } from "@/lib/license"
+import { supportUrl } from "@/lib/support"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -16,9 +19,7 @@ import {
   Trash2,
   Mail,
   Globe,
-  Crown,
   Loader2,
-  Check,
 } from "lucide-react"
 
 const RESERVED_SLUGS = [
@@ -46,7 +47,6 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
-  const [isUpgrading, setIsUpgrading] = useState(false)
   const [isSavingSlug, setIsSavingSlug] = useState(false)
 
   // User auth details
@@ -57,9 +57,10 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
 
-  // Business / Plan details
+  // Business / license details
+  const { expiresAt, requireLicense } = useLicense()
+  const licenseStatus = getLicenseStatus(expiresAt)
   const [businessId, setBusinessId] = useState<string | null>(null)
-  const [currentPlan, setCurrentPlan] = useState("free")
   const [slug, setSlug] = useState("")
   const [originalSlug, setOriginalSlug] = useState("")
 
@@ -80,7 +81,6 @@ export default function SettingsPage() {
 
           if (business) {
             setBusinessId(business.id)
-            setCurrentPlan(business.plan || "free")
             setSlug(business.slug || "")
             setOriginalSlug(business.slug || "")
           }
@@ -108,15 +108,6 @@ export default function SettingsPage() {
         data: { full_name: fullName.trim() }
       })
       if (authError) throw authError
-
-      // 2. Update business name to keep in sync
-      if (businessId) {
-        const { error: bizError } = await supabase
-          .from("businesses")
-          .update({ business_name: fullName.trim() })
-          .eq("id", businessId)
-        if (bizError) throw bizError
-      }
 
       toast.success("Perfil actualizado correctamente")
     } catch (err: any) {
@@ -165,6 +156,7 @@ export default function SettingsPage() {
 
   // Slug/URL Update Action
   const handleSaveSlug = async () => {
+    if (!requireLicense()) return
     const cleanSlug = slug.trim().toLowerCase()
     if (!cleanSlug) {
       toast.error("El slug no puede estar vacío")
@@ -188,16 +180,13 @@ export default function SettingsPage() {
 
     setIsSavingSlug(true)
     try {
-      // Check duplicate
-      const { data: duplicate } = await supabase
-        .from("businesses")
-        .select("id")
-        .eq("slug", cleanSlug)
-        .neq("id", businessId)
-        .maybeSingle()
+      // Check duplicate (incluye tiendas ocultas por licencia)
+      const { data: available } = await supabase.rpc("check_slug_availability", {
+        slug_to_check: cleanSlug,
+      })
 
-      if (duplicate) {
-        toast.error("Esta dirección ya está en uso por otro negocio")
+      if (!available) {
+        toast.error("Esta dirección ya está en uso o no está permitida")
         return
       }
 
@@ -226,34 +215,6 @@ export default function SettingsPage() {
     }
   }
 
-  // Plan Demo Toggle (WOW Factor!)
-  const handleSwitchPlan = async (planType: string) => {
-    if (!businessId) {
-      toast.error("No se encontró el ID de tu negocio")
-      return
-    }
-
-    setIsUpgrading(true)
-    try {
-      const { error } = await supabase
-        .from("businesses")
-        .update({ plan: planType })
-        .eq("id", businessId)
-
-      if (error) throw error
-
-      setCurrentPlan(planType)
-      toast.success(`¡Plan cambiado a ${planType.toUpperCase()} con éxito (Simulación Demo)!`, {
-        description: "Todo el dashboard y apariencia se han adaptado automáticamente."
-      })
-    } catch (err: any) {
-      console.error("Error changing plan:", err)
-      toast.error("Error al actualizar el plan")
-    } finally {
-      setIsUpgrading(false)
-    }
-  }
-
   return (
     <>
       {/* Header */}
@@ -263,7 +224,7 @@ export default function SettingsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Configuración</h1>
         </div>
         <p className="text-muted-foreground ml-9">
-          Administra tu cuenta, contraseñas y simula planes premium
+          Administra tu cuenta, tu licencia y tu contraseña
         </p>
       </div>
 
@@ -276,46 +237,27 @@ export default function SettingsPage() {
 
       {!isLoading && (
         <div className="space-y-6">
-          {/* Current plan Sandbox Switcher */}
+          {/* License */}
           <div className="bg-gradient-to-r from-primary/5 via-primary/3 to-accent/5 rounded-2xl border border-primary/10 p-6 shadow-sm">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 mb-1.5">
-                  <span className="text-sm font-medium text-muted-foreground">
-                    Plan activo
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-                    {currentPlan}
+                  <span className="text-sm font-medium text-muted-foreground">Tu licencia</span>
+                  <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_STYLE[licenseStatus]}`}>
+                    {STATUS_LABEL[licenseStatus]}
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Simula o actualiza tu plan en tiempo real para probar características PRO.
+                  {expiresAt
+                    ? `${licenseStatus === "expired" ? "Venció" : "Vence"} el ${formatDate(expiresAt)}.`
+                    : "Aún no tienes una licencia activa."}
                 </p>
               </div>
-
-              {/* Demo selector buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                {["free", "pro", "business"].map((p) => {
-                  const isActive = currentPlan === p
-                  return (
-                    <button
-                      key={p}
-                      onClick={() => handleSwitchPlan(p)}
-                      disabled={isUpgrading}
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold uppercase transition-all duration-200 border cursor-pointer ${
-                        isActive
-                          ? "bg-primary text-primary-foreground border-primary shadow-sm scale-95"
-                          : "bg-card text-muted-foreground border-border hover:bg-secondary/50 hover:text-foreground"
-                      }`}
-                    >
-                      {isActive && <Check className="size-3" />}
-                      {!isActive && p === "pro" && <Crown className="size-3 text-amber-500" />}
-                      {!isActive && p === "business" && <Crown className="size-3 text-violet-500" />}
-                      Plan {p}
-                    </button>
-                  )
-                })}
-              </div>
+              <Button variant="outline" asChild>
+                <a href={supportUrl(`Hola, quiero renovar mi licencia de Wootienda. Mi cuenta: ${email}`)} target="_blank" rel="noreferrer">
+                  Contactar soporte
+                </a>
+              </Button>
             </div>
           </div>
 
@@ -326,7 +268,7 @@ export default function SettingsPage() {
                 <User className="size-5" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold">Perfil del Administrador</h2>
+                <h2 className="text-lg font-semibold">Tu perfil</h2>
                 <p className="text-sm text-muted-foreground">
                   Información personal y de contacto asociada a la cuenta
                 </p>

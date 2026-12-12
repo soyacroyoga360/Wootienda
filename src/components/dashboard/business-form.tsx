@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/client"
+import { useLicense } from "@/components/dashboard/license-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -52,6 +53,7 @@ type BusinessFormData = z.infer<typeof businessSchema>
 export function BusinessForm() {
   const [isLoading, setIsLoading] = useState(false)
   const supabase = createClient()
+  const { requireLicense } = useLicense()
 
   const {
     register,
@@ -142,6 +144,7 @@ export function BusinessForm() {
   }, [supabase, reset])
 
   async function onSubmit(data: BusinessFormData) {
+    if (!requireLicense()) return
     setIsLoading(true)
     try {
       const { data: { user } } = await supabase.auth.getUser()

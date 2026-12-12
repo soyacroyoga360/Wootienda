@@ -56,6 +56,18 @@ node scripts/generate-supabase-keys.mjs "TU_JWT_SECRET_DE_32_CARACTERES_O_MAS"
 
 Copia la salida `JWT_SECRET`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` dentro de `.env`.
 
+### Administrador y licencias
+
+Define en `.env` los correos que pueden entrar a `/admin` (separados por coma). La cuenta debe estar registrada y confirmada:
+
+```env
+ADMIN_EMAILS=tu-correo@dominio.com
+```
+
+Cada cuenta necesita una licencia vigente para crear o editar y para que su tienda se vea. Se gestionan desde `/admin`. La primera vez que se crea la tabla `licenses`, las cuentas existentes reciben 30 días.
+
+La base de IP por país incluye datos GeoLite2 creados por MaxMind (https://www.maxmind.com).
+
 ## 3. Levantar servicios
 
 ```bash

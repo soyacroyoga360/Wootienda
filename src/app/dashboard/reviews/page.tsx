@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { useLicense } from "@/components/dashboard/license-provider"
 import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
@@ -17,6 +18,7 @@ interface Review {
 
 export default function ReviewsPage() {
   const supabase = createClient()
+  const { requireLicense } = useLicense()
   const [reviews, setReviews] = useState<Review[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -53,6 +55,7 @@ export default function ReviewsPage() {
   }, [supabase])
 
   const handleDelete = async (review: Review) => {
+    if (!requireLicense()) return
     if (!confirm(`¿Eliminar la reseña de "${review.customer_name}"?`)) return
 
     setDeletingId(review.id)

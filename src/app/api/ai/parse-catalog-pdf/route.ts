@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requireBusinessPlan } from "@/lib/ai/plan"
+import { requireActiveLicense } from "@/lib/ai/plan"
 import { extractProductsFromDocument } from "@/lib/ai/products"
 import { GeminiError } from "@/lib/ai/gemini"
 
@@ -7,7 +7,7 @@ import { GeminiError } from "@/lib/ai/gemini"
 const MAX_BASE64_LENGTH = Math.ceil((10 * 1024 * 1024 * 4) / 3)
 
 export async function POST(request: Request) {
-  const gate = await requireBusinessPlan()
+  const gate = await requireActiveLicense()
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
 
   const body = await request.json().catch(() => null)

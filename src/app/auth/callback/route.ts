@@ -4,7 +4,9 @@ import { createClient } from "@/lib/supabase/server"
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get("code")
-  const next = searchParams.get("next") ?? "/dashboard"
+  // Solo rutas internas: evita que ?next= redirija a otro dominio.
+  const requested = searchParams.get("next") ?? "/dashboard"
+  const next = /^\/(?![\/\\])/.test(requested) ? requested : "/dashboard"
 
   // Resolver el origen de forma robusta para evitar redirecciones internas a 0.0.0.0 o localhost
   let redirectOrigin = origin

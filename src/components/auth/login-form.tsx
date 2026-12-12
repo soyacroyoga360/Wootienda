@@ -53,7 +53,8 @@ export function LoginForm() {
       }
 
       toast.success("¡Bienvenido de vuelta!")
-      router.push("/dashboard")
+      const redirect = new URLSearchParams(window.location.search).get("redirect")
+      router.push(redirect && /^\/(?![\/\\])/.test(redirect) ? redirect : "/dashboard")
       router.refresh()
     } catch {
       toast.error("Error inesperado. Intenta de nuevo.")
@@ -149,7 +150,7 @@ export function LoginForm() {
           href="/register"
           className="text-primary font-medium hover:underline"
         >
-          Regístrate gratis
+          Regístrate
         </Link>
       </p>
     </div>

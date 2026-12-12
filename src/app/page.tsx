@@ -2,6 +2,7 @@ import { Header } from "@/components/shared/header"
 import { Logo } from "@/components/shared/logo"
 import { PricingSection } from "@/components/marketing/pricing-section"
 import Link from "next/link"
+import { getVisitorCurrency } from "@/lib/geo"
 import {
   Palette,
   Package,
@@ -15,7 +16,13 @@ import {
   Clock,
 } from "lucide-react"
 
-export default function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ pais?: string }>
+}) {
+  const currency = await getVisitorCurrency((await searchParams).pais)
+
   const features = [
     {
       icon: Palette,
@@ -57,7 +64,7 @@ export default function HomePage() {
 
   const trustItems = [
     { icon: Zap, text: "Configura en 5 minutos" },
-    { icon: Shield, text: "Sin tarjeta de crédito" },
+    { icon: Shield, text: "Activación con soporte por WhatsApp" },
     { icon: Clock, text: "URL personalizada incluida" },
   ]
 
@@ -110,7 +117,7 @@ export default function HomePage() {
                   className="inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl font-semibold text-white gradient-brand hover:shadow-[var(--shadow-pink-lg)] transition-all duration-300 active:scale-[0.97] text-base shadow-md"
                 >
                   <Sparkles className="size-4" />
-                  Empezar gratis
+                  Crear mi tienda
                 </Link>
                 <Link
                   href="/login"
@@ -174,7 +181,7 @@ export default function HomePage() {
         </section>
 
         {/* Pricing Section */}
-        <PricingSection />
+        <PricingSection currency={currency} />
 
         {/* Footer */}
         <footer className="py-12 border-t border-border">

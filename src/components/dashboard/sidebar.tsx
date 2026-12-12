@@ -20,6 +20,7 @@ import {
   X,
   ExternalLink,
   ChevronRight,
+  ShieldCheck,
 } from "lucide-react"
 
 const navItems = [
@@ -62,9 +63,10 @@ const navItems = [
 
 interface DashboardSidebarProps {
   initialSlug?: string
+  isAdmin?: boolean
 }
 
-export function DashboardSidebar({ initialSlug = "cafe-sierra" }: DashboardSidebarProps) {
+export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false }: DashboardSidebarProps) {
   const pathname = usePathname()
   const [isOpen, setIsOpen] = useState(false)
   const [businessSlug, setBusinessSlug] = useState<string>(initialSlug)
@@ -162,6 +164,15 @@ export function DashboardSidebar({ initialSlug = "cafe-sierra" }: DashboardSideb
 
         {/* Bottom section */}
         <div className="px-3 py-4 border-t border-border space-y-1">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-primary hover:bg-primary/10 transition-all duration-200"
+            >
+              <ShieldCheck className="size-5 shrink-0" />
+              Administrador
+            </Link>
+          )}
           <Link
             href={`/${businessSlug}`}
             target="_blank"

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server"
-import { requireBusinessPlan } from "@/lib/ai/plan"
+import { requireActiveLicense } from "@/lib/ai/plan"
 import { generateProductImage } from "@/lib/ai/products"
 import { GeminiError, IMAGE_MODEL } from "@/lib/ai/gemini"
 import { optimizeToWebp } from "@/lib/image"
 
 export async function POST(request: Request) {
-  const gate = await requireBusinessPlan()
+  const gate = await requireActiveLicense()
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
 
   const body = await request.json().catch(() => null)

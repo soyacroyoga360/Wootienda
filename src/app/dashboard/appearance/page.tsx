@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { useLicense } from "@/components/dashboard/license-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -13,8 +14,6 @@ import {
   Smartphone,
   Sun,
   Moon,
-  Lock,
-  Crown,
   ImagePlus,
   Type,
   Layers,
@@ -79,7 +78,7 @@ export default function AppearancePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [businessId, setBusinessId] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
-  const [userPlan, setUserPlan] = useState("free")
+  const { requireLicense } = useLicense()
 
   // State variables mapped to DB
   const [bannerUrl, setBannerUrl] = useState("")
@@ -91,10 +90,6 @@ export default function AppearancePage() {
   // Upload state
   const [isUploadingBanner, setIsUploadingBanner] = useState(false)
   const [isUploadingLogo, setIsUploadingLogo] = useState(false)
-
-  // Upgrade Modal
-  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false)
-  const [selectedProTheme, setSelectedProTheme] = useState("")
 
   // Load business appearance
   useEffect(() => {
@@ -112,7 +107,6 @@ export default function AppearancePage() {
 
         if (business) {
           setBusinessId(business.id)
-          setUserPlan(business.plan || "free")
           setBannerUrl(business.banner_url || "")
           setLogoUrl(business.logo_url || "")
           setPrimaryColor(business.primary_color || "#EE1D6D")
@@ -130,6 +124,7 @@ export default function AppearancePage() {
   }, [supabase])
 
   const handleSave = async () => {
+    if (!requireLicense()) return
     if (!businessId) {
       toast.error("No se encontró el ID de tu negocio")
       return
@@ -192,7 +187,7 @@ export default function AppearancePage() {
   const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
-    if (!file) return
+    if (!file || !requireLicense()) return
 
     setIsUploadingBanner(true)
     try {
@@ -212,7 +207,7 @@ export default function AppearancePage() {
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
-    if (!file) return
+    if (!file || !requireLicense()) return
 
     setIsUploadingLogo(true)
     try {
@@ -229,35 +224,9 @@ export default function AppearancePage() {
     }
   }
 
-  const handleThemeClick = (themeId: string, isPro: boolean) => {
-    if (isPro && userPlan === "free") {
-      setSelectedProTheme(themeId)
-      setIsUpgradeOpen(true)
-      return
-    }
+  const handleThemeClick = (themeId: string) => {
+    if (!requireLicense()) return
     setTheme(themeId)
-  }
-
-  // Simulator upgrade inside modal
-  const handleSimulateUpgrade = async () => {
-    if (!businessId) return
-    setIsSaving(true)
-    try {
-      const { error } = await supabase
-        .from("businesses")
-        .update({ plan: "pro" })
-        .eq("id", businessId)
-
-      if (error) throw error
-      setUserPlan("pro")
-      setTheme(selectedProTheme)
-      setIsUpgradeOpen(false)
-      toast.success("¡Plan actualizado a PRO con éxito! Ahora tienes acceso a todos los temas.")
-    } catch (err) {
-      toast.error("Error al simular la actualización")
-    } finally {
-      setIsSaving(false)
-    }
   }
 
   return (
@@ -508,16 +477,16 @@ export default function AppearancePage() {
               </div>
             </div>
 
-            {/* Free themes */}
+            {/* Temas base */}
             <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">
-              Temas Gratuitos
+              Temas clásicos
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
               {freeThemes.map((t) => (
                 <button
                   type="button"
                   key={t.id}
-                  onClick={() => handleThemeClick(t.id, false)}
+                  onClick={() => handleThemeClick(t.id)}
                   className={`text-left p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
                     theme === t.id
                       ? "border-primary bg-primary/5 shadow-sm"
@@ -540,13 +509,9 @@ export default function AppearancePage() {
               ))}
             </div>
 
-            {/* Pro themes */}
+            {/* Temas especiales */}
             <h3 className="text-xs font-bold text-amber-600 uppercase tracking-wider mb-3 flex items-center gap-2">
-              Temas PRO Exclusivos
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold text-white bg-gradient-to-r from-amber-500 to-amber-600 shadow-sm">
-                <Crown className="size-2.5" />
-                PRO
-              </span>
+              Temas especiales
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {proThemes.map((t) => {
@@ -555,7 +520,7 @@ export default function AppearancePage() {
                   <button
                     type="button"
                     key={t.id}
-                    onClick={() => handleThemeClick(t.id, true)}
+                    onClick={() => handleThemeClick(t.id)}
                     className={`text-left p-4 rounded-xl border-2 relative overflow-hidden group transition-all duration-200 cursor-pointer ${
                       isSelected
                         ? "border-amber-500 bg-amber-500/5 shadow-sm"
@@ -564,22 +529,11 @@ export default function AppearancePage() {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-bold text-foreground">{t.name}</span>
-                      {userPlan === "free" && <Lock className="size-3.5 text-muted-foreground" />}
-                      {userPlan !== "free" && isSelected && <Check className="size-4 text-amber-500" />}
+                      {isSelected && <Check className="size-4 text-amber-500" />}
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       {t.description}
                     </p>
-
-                    {/* Lock overlay for free plans on hover */}
-                    {userPlan === "free" && (
-                      <div className="absolute inset-0 bg-background/85 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-sm">
-                          <Crown className="size-3" />
-                          Desbloquear con PRO
-                        </span>
-                      </div>
-                    )}
                   </button>
                 )
               })}
@@ -639,30 +593,6 @@ export default function AppearancePage() {
               {isSaving && <Loader2 className="size-4 animate-spin" />}
               {isSaving ? "Guardando..." : "Guardar cambios"}
             </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Upgrade PRO Modal */}
-      {isUpgradeOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-card w-full max-w-md rounded-2xl border border-border shadow-2xl p-6 flex flex-col items-center text-center animate-in fade-in-50 zoom-in-95 duration-200">
-            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4">
-              <Crown className="size-7" />
-            </div>
-            <h3 className="text-xl font-bold mb-2">Desbloquea Wootienda PRO</h3>
-            <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-              El tema que has seleccionado es exclusivo para usuarios con planes premium. Actualiza hoy y accede a todos los estilos ilimitados, integraciones y dominio propio.
-            </p>
-            
-            <div className="w-full space-y-3">
-              <Button onClick={handleSimulateUpgrade} className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-semibold">
-                Activar Plan PRO (Demo instantánea)
-              </Button>
-              <Button variant="outline" onClick={() => setIsUpgradeOpen(false)} className="w-full">
-                Seguir con Plan Free
-              </Button>
-            </div>
           </div>
         </div>
       )}

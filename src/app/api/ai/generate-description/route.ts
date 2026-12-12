@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server"
-import { requireBusinessPlan } from "@/lib/ai/plan"
+import { requireActiveLicense } from "@/lib/ai/plan"
 import { generateProductDescription } from "@/lib/ai/products"
 import { GeminiError, TEXT_MODEL } from "@/lib/ai/gemini"
 
 export async function POST(request: Request) {
-  const gate = await requireBusinessPlan()
+  const gate = await requireActiveLicense()
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status })
 
   const body = await request.json().catch(() => null)

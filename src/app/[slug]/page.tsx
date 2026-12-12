@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     if (dbBusiness) {
       return {
-        title: `${dbBusiness.business_name} | Wootienda`,
+        title: dbBusiness.business_name,
         description: dbBusiness.description || `Visita la tienda en línea de ${dbBusiness.business_name} en Wootienda.`,
       }
     }
@@ -31,13 +32,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   
   if (slug === "cafe-sierra") {
     return {
-      title: "Café Sierra | Wootienda",
+      title: "Café Sierra",
       description: "El mejor café de especialidad tostado en la ciudad. Descubre nuestra selección de granos de origen único, métodos de extracción y repostería artesanal.",
     }
   }
   
   return {
-    title: "Wootienda",
+    title: "Tienda no disponible",
     description: "Crea la landing page de tu negocio en minutos.",
   }
 }
@@ -124,10 +125,15 @@ export default async function BusinessLandingPage({ params }: PageProps) {
   
   let business: BusinessDetails | null = null
   let isMock = false
+  let unavailable = false
 
   try {
     const supabase = await createClient()
     
+    // Sin licencia vigente la tienda no se muestra a nadie, ni al dueño.
+    const { data: status } = await supabase.rpc("store_status", { store_slug: slug })
+    unavailable = status === "unavailable"
+
     // 1. Intentar cargar el negocio desde Supabase por su slug
     const { data: dbBusiness } = await supabase
       .from("businesses")
@@ -135,7 +141,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
       .eq("slug", slug)
       .maybeSingle()
       
-    if (dbBusiness) {
+    if (dbBusiness && !unavailable) {
       // 2. Cargar los productos reales asociados a este negocio
       const { data: dbProducts } = await supabase
         .from("products")
@@ -207,6 +213,20 @@ export default async function BusinessLandingPage({ params }: PageProps) {
     }
   } catch (err) {
     console.error("Error al conectar o consultar Supabase:", err)
+  }
+
+  if (unavailable) {
+    return (
+      <main className="flex-1 flex flex-col items-center justify-center text-center p-6 min-h-screen">
+        <h1 className="text-3xl font-bold tracking-tight mb-3">Tienda no disponible</h1>
+        <p className="text-muted-foreground max-w-md mb-6">
+          Esta tienda no está activa en este momento. Si es tuya, inicia sesión para renovar tu licencia.
+        </p>
+        <Link href="/login" className="text-primary font-semibold hover:underline">
+          Iniciar sesión
+        </Link>
+      </main>
+    )
   }
 
   // Caemos al Mock si no existe en BD pero el slug es 'cafe-sierra' o 'demo'

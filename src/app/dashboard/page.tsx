@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
+import { formatDate, getLicenseStatus, STATUS_LABEL, STATUS_STYLE } from "@/lib/license"
 import {
   Store,
   Package,
@@ -11,14 +12,13 @@ import {
   Sparkles,
   AlertCircle,
   Crown,
-  Settings,
 } from "lucide-react"
 
 export default async function DashboardPage() {
   let business = null
   let productCount = 0
   let stats = { total_views: 0, unique_visitors: 0, contact_clicks: 0 }
-  let userPlan = "free"
+  let expiresAt: string | null = null
 
   try {
     const supabase = await createClient()
@@ -34,7 +34,12 @@ export default async function DashboardPage() {
 
       if (dbBusiness) {
         business = dbBusiness
-        userPlan = dbBusiness.plan || "free"
+        const { data: license } = await supabase
+          .from("licenses")
+          .select("expires_at")
+          .eq("user_id", user.id)
+          .maybeSingle()
+        expiresAt = license?.expires_at ?? null
 
         // 2. Fetch product count
         const { count } = await supabase
@@ -65,6 +70,8 @@ export default async function DashboardPage() {
   } catch (err) {
     console.error("Error loading dashboard data:", err)
   }
+
+  const licenseStatus = getLicenseStatus(expiresAt)
 
   const quickActions = [
     {
@@ -119,48 +126,13 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-            userPlan === "pro" 
-              ? "bg-amber-500/10 text-amber-600 border border-amber-500/20 shadow-sm"
-              : userPlan === "business"
-              ? "bg-violet-500/10 text-violet-600 border border-violet-500/20 shadow-sm"
-              : "bg-secondary text-muted-foreground"
-          }`}>
-            {(userPlan === "pro" || userPlan === "business") && <Crown className="size-3.5" />}
-            Plan {userPlan}
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${STATUS_STYLE[licenseStatus]}`}>
+            <Crown className="size-3.5" />
+            Licencia {STATUS_LABEL[licenseStatus].toLowerCase()}
+            {expiresAt && ` · ${formatDate(expiresAt)}`}
           </span>
         </div>
       </div>
-
-      {/* Plan-specific premium box */}
-      {userPlan === "free" ? (
-        <div className="flex items-start gap-4 p-5 rounded-2xl bg-gradient-to-r from-primary/10 via-primary/5 to-accent/5 border border-primary/20 mb-8 shadow-sm">
-          <Crown className="size-6 text-primary shrink-0 mt-0.5 animate-pulse" />
-          <div className="flex-1">
-            <p className="font-semibold text-foreground">Actualiza a Wootienda PRO</p>
-            <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-              Desbloquea plantillas de diseño glassmorphic y neon, conecta tu propio dominio personalizado y obtén capacidades de generación de contenido por Inteligencia Artificial ilimitadas.
-            </p>
-            <Link
-              href="/dashboard/settings"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline mt-3"
-            >
-              Ver planes de actualización
-              <ArrowRight className="size-4" />
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-start gap-4 p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-accent/5 border border-amber-500/20 mb-8 shadow-sm">
-          <Crown className="size-6 text-amber-600 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-semibold text-foreground">¡Disfrutas de características PRO activadas!</p>
-            <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-              Tienes acceso a todos los temas exclusivos de apariencia, analíticas detalladas y control completo del catálogo. Recuerda configurar tu dominio personalizado en la pestaña de configuración.
-            </p>
-          </div>
-        </div>
-      )}
 
       {/* Alert — setup needed */}
       {(!business?.phone || !business?.description) && (
