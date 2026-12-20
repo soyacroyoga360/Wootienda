@@ -3,6 +3,15 @@
 import { useState, useMemo } from "react"
 import { ShoppingBag, MessageCircle, X } from "lucide-react"
 
+// Categorías que muestran trabajos realizados, no algo que se venda.
+const SHOWCASE_CATEGORY = /clientes felices|galer[ií]a|testimonios|resultados/i
+
+/** Sin precio se invita a preguntarlo; las galerías no muestran ninguno. */
+function priceLabel({ price, category }: { price: number; category: string }) {
+  if (price > 0) return `$${price.toLocaleString()}`
+  return SHOWCASE_CATEGORY.test(category) ? null : "Consultar precio"
+}
+
 interface Product {
   id: string
   name: string
@@ -198,7 +207,7 @@ export function ProductCatalog({
       setIsSendingLead(false)
       setIsLeadModalOpen(false)
       if (whatsapp) {
-        const text = `Hola ${businessName}, mi nombre es ${customerName} (Tel: ${customerPhone}). Estoy interesado en el producto: ${selectedProduct.name} ($${selectedProduct.price.toLocaleString()}).`
+        const text = `Hola ${businessName}, mi nombre es ${customerName} (Tel: ${customerPhone}). Estoy interesado en el producto: ${selectedProduct.name}${selectedProduct.price > 0 ? ` ($${selectedProduct.price.toLocaleString()})` : ""}.`
         window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
       } else {
         alert("¡Solicitud recibida! El negocio se pondrá en contacto contigo.")
@@ -210,7 +219,10 @@ export function ProductCatalog({
     }
   }
 
-  const priceTag = (value: number, big: boolean) => (
+  const priceTag = (product: { price: number; category: string }, big: boolean) => {
+    const label = priceLabel(product)
+    if (!label) return null
+    return (
     <span
       className="shrink-0 rounded-full font-extrabold"
       style={{
@@ -220,9 +232,10 @@ export function ProductCatalog({
         fontSize: big ? 14 : 13,
       }}
     >
-      ${value.toLocaleString()}
+      {label}
     </span>
-  )
+    )
+  }
 
   const overlay = (strong: boolean) => ({
     background: `linear-gradient(180deg, rgba(0,0,0,0) ${strong ? 30 : 35}%, rgba(0,0,0,${strong ? 0.82 : 0.85}) 100%)`,
@@ -303,7 +316,7 @@ export function ProductCatalog({
                       <p className="text-xs leading-snug text-white/70 line-clamp-1">{row.items[0].description}</p>
                     )}
                   </div>
-                  {priceTag(row.items[0].price, true)}
+                  {priceTag(row.items[0], true)}
                 </div>
               </button>
             ) : (
@@ -327,7 +340,7 @@ export function ProductCatalog({
                     <div className="absolute left-3.5 right-3.5 bottom-3 flex flex-col gap-1.5 text-white text-left">
                       <h3 className="text-sm font-bold leading-tight line-clamp-2">{p.name}</h3>
                       <span className="text-sm font-extrabold" style={{ color: isDark ? primaryColor : "#fff" }}>
-                        ${p.price.toLocaleString()}
+                        {priceLabel(p)}
                       </span>
                     </div>
                   </button>
@@ -380,7 +393,7 @@ export function ProductCatalog({
                     {detail.category}
                   </span>
                 )}
-                <span className="text-2xl font-extrabold">${detail.price.toLocaleString()}</span>
+                {priceLabel(detail) && <span className="text-2xl font-extrabold">{priceLabel(detail)}</span>}
               </div>
 
               <h3 className="text-xl font-extrabold tracking-tight">{detail.name}</h3>
@@ -423,7 +436,8 @@ export function ProductCatalog({
           >
             <h3 className="text-xl font-extrabold mb-1.5">Completa tu solicitud</h3>
             <p className="text-sm mb-5" style={{ color: isDark ? "rgba(255,255,255,.65)" : "#6f6862" }}>
-              Ingresa tus datos para pedir <strong>{selectedProduct.name}</strong> (${selectedProduct.price.toLocaleString()}).
+              Ingresa tus datos para pedir <strong>{selectedProduct.name}</strong>
+              {selectedProduct.price > 0 ? ` ($${selectedProduct.price.toLocaleString()})` : ""}.
             </p>
 
             <form onSubmit={handleLeadSubmit} className="flex flex-col gap-4">

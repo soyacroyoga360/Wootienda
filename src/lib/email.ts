@@ -135,7 +135,7 @@ function getInquiryEmailHtml(
               </tr>
               <tr>
                 <td style="padding-top: 8px; font-size: 14px; color: #64748b; font-weight: 600;">💰 Precio:</td>
-                <td style="padding-top: 8px; font-size: 15px; color: #0f172a; font-weight: 700;">$${productPrice.toLocaleString("es-MX")}</td>
+                <td style="padding-top: 8px; font-size: 15px; color: #0f172a; font-weight: 700;">${productPrice > 0 ? `$${productPrice.toLocaleString("es-MX")}` : "Por consultar"}</td>
               </tr>
             </table>
 
