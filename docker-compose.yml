@@ -205,6 +205,7 @@ services:
       retries: 10
     volumes:
       - supabase_db:/var/lib/postgresql/data
+      - ./docker/supabase/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
     restart: unless-stopped
 
   supabase_schema:
@@ -224,7 +225,7 @@ services:
       - sh
       - -c
       - |
-        until psql -h db -U postgres -d postgres -tAc "select to_regclass('auth.users') is not null and to_regclass('storage.buckets') is not null" | grep -q t; do
+        until psql -h db -U postgres -d postgres -tAc "select to_regclass('auth.users') is not null and exists (select 1 from information_schema.columns where table_schema='storage' and table_name='buckets' and column_name='allowed_mime_types')" | grep -q t; do
           echo "Waiting for Supabase auth/storage migrations..."
           sleep 2
         done
