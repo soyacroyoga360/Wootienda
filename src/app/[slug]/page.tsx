@@ -2,7 +2,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { createClient } from "@/lib/supabase/server"
-import { LandingLayout, type BusinessDetails } from "@/components/landing/landing-layout"
+import { type BusinessDetails } from "@/components/landing/landing-layout"
+import { StoreTemplate } from "@/components/landing/store-template"
 import { getGooglePlaceRating } from "@/lib/google-places"
 
 interface PageProps {
@@ -150,6 +151,21 @@ export default async function BusinessLandingPage({ params }: PageProps) {
         .eq("is_active", true)
         .order("display_order", { ascending: true })
 
+      // Círculo de cada categoría: imagen propia, o ícono vectorial, o la foto de un producto.
+      const { data: dbCategories } = await supabase
+        .from("product_categories")
+        .select("name, icon, custom_icon_url, display_order")
+        .eq("business_id", dbBusiness.id)
+        .order("display_order", { ascending: true })
+
+      const categoryIcons: Record<string, string> = {}
+      const categoryVectors: Record<string, string> = {}
+      dbCategories?.forEach((c) => {
+        if (c.custom_icon_url) categoryIcons[c.name] = c.custom_icon_url
+        else if (c.icon) categoryVectors[c.name] = c.icon
+      })
+      const categoryOrder = (dbCategories ?? []).map((c) => c.name)
+
       // 3. Cargar enlaces de redes sociales de la tabla social_links
       const { data: dbSocialLinks } = await supabase
         .from("social_links")
@@ -178,6 +194,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
         id: dbBusiness.id,
         name: dbBusiness.business_name,
         description: dbBusiness.description || "¡Bienvenido a nuestro negocio!",
+        tagline: dbBusiness.short_description || "",
         banner_url: dbBusiness.banner_url || "https://images.unsplash.com/photo-1497935586351-b67a49e012bf?q=80&w=2071&auto=format&fit=crop",
         logo_url: dbBusiness.logo_url || null,
         phone: dbBusiness.phone || "",
@@ -195,6 +212,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
           youtube: socials.youtube || "",
           telegram: socials.telegram || "",
         },
+        template: dbBusiness.template ?? null,
         theme: dbBusiness.theme || "claro",
         typography: dbBusiness.typography || "default",
         primary_color: dbBusiness.primary_color || "#EE1D6D",
@@ -204,9 +222,14 @@ export default async function BusinessLandingPage({ params }: PageProps) {
           name: p.name,
           description: p.description || "",
           price: Number(p.price) || 0,
+          compare_at_price: Number(p.compare_at_price) || 0,
+          images: p.images || [],
           image_url: p.image_url || "",
           category: p.category || "General",
         })),
+        categoryIcons,
+        categoryVectors,
+        categoryOrder,
         reviews: dbReviews || [],
         googleRating,
       }
@@ -239,5 +262,5 @@ export default async function BusinessLandingPage({ params }: PageProps) {
     }
   }
 
-  return <LandingLayout business={business} />
+  return <StoreTemplate business={business} />
 }

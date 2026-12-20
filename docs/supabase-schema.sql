@@ -149,6 +149,9 @@ create trigger products_updated_at
 -- Google Business Profile link, for pulling the real rating on the landing page
 alter table public.businesses add column if not exists google_place_id varchar(255);
 alter table public.businesses add column if not exists typography varchar(50) default 'default';
+-- Plantilla de la tienda (estructura de la página); ids en src/lib/store-templates.ts.
+-- Vacía = la sugerida para su rubro.
+alter table public.businesses add column if not exists template varchar(50);
 
 -- Reviews left directly by visitors on the public landing page
 create table if not exists public.reviews (

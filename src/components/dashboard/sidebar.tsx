@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Store,
   Package,
+  Shapes,
   Palette,
   MessageSquareText,
   BookOpenText,
@@ -38,6 +39,11 @@ const navItems = [
     label: "Productos",
     href: "/dashboard/products",
     icon: Package,
+  },
+  {
+    label: "Categorías",
+    href: "/dashboard/categories",
+    icon: Shapes,
   },
   {
     label: "Apariencia",
