@@ -329,7 +329,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
             )}
 
             <nav className="mt-8 w-full max-w-[300px] flex flex-col gap-3">
-              <a href="#servicios" className={buttonClass} style={buttonVars(business.primary_color, onPrimary, business.primary_color)}>
+              <a href="#servicios" className={buttonClass} style={outlineStyle}>
                 {mainTabLabel}
               </a>
               <a href="#informacion" className={buttonClass} style={outlineStyle}>
