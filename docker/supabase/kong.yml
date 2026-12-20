@@ -23,6 +23,8 @@ services:
         strip_path: true
         paths:
           - /auth/v1/verify
+    plugins:
+      - name: cors
 
   - name: auth-v1-open-callback
     url: http://auth:9999/callback

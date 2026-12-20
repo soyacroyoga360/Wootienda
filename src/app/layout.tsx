@@ -33,6 +33,9 @@ const instrumentSerif = Instrument_Serif({
 })
 
 export const metadata: Metadata = {
+  // Las vistas previas necesitan direcciones absolutas.
+  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
+  twitter: { card: "summary_large_image" },
   title: {
     default: "Wootienda — Tu presencia digital al instante",
     template: "%s | Wootienda",
@@ -46,10 +49,8 @@ export const metadata: Metadata = {
     "directorio",
     "Wootienda",
   ],
+  // Sin título ni descripción: cada página aporta los suyos.
   openGraph: {
-    title: "Wootienda — Tu presencia digital al instante",
-    description:
-      "Registra tu negocio y obtén una landing page profesional con URL personalizada.",
     type: "website",
     locale: "es_MX",
     siteName: "Wootienda",

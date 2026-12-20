@@ -1,7 +1,7 @@
 import { ResetPasswordForm } from "@/components/auth/reset-password-form"
 
 export const metadata = {
-  title: "Recuperar contraseña | Wootienda",
+  title: "Recuperar contraseña",
   description: "Recupera el acceso a tu cuenta de Wootienda",
 }
 

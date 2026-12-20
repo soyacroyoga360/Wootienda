@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/client"
@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Logo } from "@/components/shared/logo"
 import { toast } from "sonner"
-import { Lock, Loader2, ArrowLeft, KeyRound } from "lucide-react"
+import { Lock, Loader2, ArrowLeft, KeyRound, Eye, EyeOff, Check, Circle } from "lucide-react"
 
 const updatePasswordSchema = z
   .object({
-    password: z.string().min(6, "La contraseña debe tener mínimo 6 caracteres"),
-    confirmPassword: z.string().min(6, "Confirma tu contraseña"),
+    password: z.string().min(8, "La contraseña debe tener mínimo 8 caracteres"),
+    confirmPassword: z.string().min(1, "Confirma tu contraseña"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Las contraseñas no coinciden",
@@ -26,22 +26,31 @@ const updatePasswordSchema = z
 
 type UpdatePasswordForm = z.infer<typeof updatePasswordSchema>
 
-export function UpdatePasswordForm() {
+export function UpdatePasswordForm({ tokenHash }: { tokenHash: string | null }) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(false)
-  const [sessionActive, setSessionActive] = useState<boolean | null>(null)
+  // Con código en la URL se muestra el formulario y se canjea al guardar, así
+  // los antivirus que abren enlaces no lo gastan.
+  const [sessionActive, setSessionActive] = useState<boolean | null>(tokenHash ? true : null)
+  const [verified, setVerified] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const supabase = createClient()
 
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<UpdatePasswordForm>({
     resolver: zodResolver(updatePasswordSchema),
   })
 
+  const password = useWatch({ control, name: "password" }) ?? ""
+  const confirm = useWatch({ control, name: "confirmPassword" }) ?? ""
+
   // Verificar que el usuario tenga una sesión válida (exchanged by the recovery link)
   useEffect(() => {
+    if (tokenHash) return
     async function checkSession() {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session) {
@@ -54,18 +63,32 @@ export function UpdatePasswordForm() {
       }
     }
     checkSession()
-  }, [supabase])
+  }, [supabase, tokenHash])
 
   async function onSubmit(data: UpdatePasswordForm) {
     setIsLoading(true)
     try {
+      if (tokenHash && !verified) {
+        const { error: linkError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" })
+        if (linkError) {
+          setSessionActive(false)
+          return
+        }
+        setVerified(true)
+      }
+
       const { error } = await supabase.auth.updateUser({
         password: data.password,
       })
 
       if (error) {
         toast.error("Error al actualizar contraseña", {
-          description: error.message,
+          description:
+            error.code === "same_password"
+              ? "La nueva contraseña debe ser distinta de la anterior."
+              : error.code === "weak_password"
+                ? "La contraseña es muy débil. Usa una más larga."
+                : "No pudimos guardar el cambio. Intenta de nuevo.",
         })
         return
       }
@@ -128,7 +151,8 @@ export function UpdatePasswordForm() {
             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
               placeholder="Mínimo 8 caracteres"
               className="pl-10"
               {...register("password")}
@@ -147,7 +171,8 @@ export function UpdatePasswordForm() {
             <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               id="confirmPassword"
-              type="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
               placeholder="Repite tu contraseña"
               className="pl-10"
               {...register("confirmPassword")}
@@ -160,6 +185,27 @@ export function UpdatePasswordForm() {
           )}
         </div>
 
+        <button
+          type="button"
+          onClick={() => setShowPassword((v) => !v)}
+          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+        >
+          {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+          {showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas"}
+        </button>
+
+        <ul className="space-y-1 text-sm" aria-live="polite">
+          {[
+            { ok: password.length >= 8, text: "Mínimo 8 caracteres" },
+            { ok: confirm.length > 0 && password === confirm, text: "Las dos contraseñas coinciden" },
+          ].map((rule) => (
+            <li key={rule.text} className={`flex items-center gap-2 ${rule.ok ? "text-emerald-600" : "text-muted-foreground"}`}>
+              {rule.ok ? <Check className="size-4" /> : <Circle className="size-4" />}
+              {rule.text}
+            </li>
+          ))}
+        </ul>
+
         <Button 
           type="submit" 
           className="w-full" 
@@ -171,7 +217,7 @@ export function UpdatePasswordForm() {
           ) : (
             <KeyRound className="size-4" />
           )}
-          {isLoading ? "Actualizando contraseña..." : "Restablecer Contraseña"}
+          {isLoading ? "Actualizando contraseña..." : "Guardar contraseña"}
         </Button>
       </form>
     </div>

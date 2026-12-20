@@ -38,7 +38,6 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
       publishedTime: post.date,
       modifiedTime: post.modifiedDate,
       authors: [post.author],
-      images: [post.coverImage],
     },
   }
 }

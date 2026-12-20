@@ -39,6 +39,10 @@ const nextConfig: NextConfig = {
   // sharp's runtime deps are handled by a dedicated Docker stage instead
   // (outputFileTracingIncludes did not fix it under Turbopack — see Dockerfile).
   images: {
+    // Solo en desarrollo con Supabase local: sus imagenes vienen de localhost.
+    dangerouslyAllowLocalIP:
+      process.env.NODE_ENV === "development" &&
+      (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").startsWith("http://localhost:"),
     remotePatterns: [
       {
         protocol: 'https',

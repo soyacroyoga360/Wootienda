@@ -5,6 +5,7 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+        SITE_URL: ${SITE_URL}
     depends_on:
       kong:
         condition: service_started
@@ -105,6 +106,11 @@ services:
       # Kong pone X-Real-IP; sin esta cabecera GoTrue no limita intentos por IP.
       GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
       GOTRUE_PASSWORD_MIN_LENGTH: 8
+      # Correos en español: GoTrue descarga las plantillas desde la web.
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: ${MAIL_TEMPLATES_URL:-http://web:3000/emails}/recovery.html
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: ${MAIL_TEMPLATES_URL:-http://web:3000/emails}/confirmation.html
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Crea tu nueva contraseña de Wootienda
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirma tu cuenta de Wootienda
       GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-admin@example.com}
       GOTRUE_SMTP_HOST: ${SMTP_HOST:-inbucket}
       GOTRUE_SMTP_PORT: ${SMTP_PORT:-2500}

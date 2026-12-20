@@ -12,6 +12,17 @@ const escapeHtml = (value: string) =>
 
 const siteUrl = () => (process.env.SITE_URL || "http://2.24.104.66:3000").replace(/\/$/, "")
 
+// Cabecera común a todos los correos, igual que la de confirmación y contraseña.
+const brandHeader = (title: string, subtitle: string) => `
+        <tr><td style="height: 6px; background: #EE1D6D; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+        <tr>
+          <td style="padding: 32px 32px 0; text-align: center;">
+            <img src="${siteUrl()}/logo-horizontal.png" alt="Wootienda" width="160" style="max-width: 160px; height: auto; border: 0;">
+            <h1 style="margin: 28px 0 0; color: #1b1917; font-size: 24px; line-height: 1.25;">${title}</h1>
+            <p style="margin: 10px 0 0; color: #78716c; font-size: 15px;">${subtitle}</p>
+          </td>
+        </tr>`
+
 /**
  * Plantilla HTML: Correo de Bienvenida a Wootienda
  */
@@ -29,16 +40,7 @@ function getWelcomeEmailHtml(name: string, businessSlug: string): string {
     </head>
     <body style="margin: 0; padding: 0; font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f8fafc; color: #1e293b;">
       <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 24px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05); overflow: hidden; border: 1px solid #e2e8f0;">
-        <!-- Header -->
-        <tr>
-          <td style="padding: 40px 40px 30px; text-align: center; background: linear-gradient(135deg, #EE1D6D 0%, #a21caf 100%);">
-            <div style="display: inline-block; width: 48px; height: 48px; background-color: #ffffff; border-radius: 50%; text-align: center; line-height: 48px; margin-bottom: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
-              <span style="font-weight: 900; font-size: 24px; color: #EE1D6D; font-family: sans-serif;">W</span>
-            </div>
-            <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 800; tracking-tight: -0.025em;">¡Bienvenido a Wootienda!</h1>
-            <p style="margin: 8px 0 0; color: rgba(255, 255, 255, 0.9); font-size: 16px;">Tu cuenta está creada</p>
-          </td>
-        </tr>
+        ${brandHeader("¡Bienvenido a Wootienda!", "Tu cuenta está creada")}
         
         <!-- Content -->
         <tr>
@@ -105,14 +107,7 @@ function getInquiryEmailHtml(
     </head>
     <body style="margin: 0; padding: 0; font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #f8fafc; color: #1e293b;">
       <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 24px; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05); overflow: hidden; border: 1px solid #e2e8f0;">
-        <!-- Header -->
-        <tr>
-          <td style="padding: 40px 40px 30px; text-align: center; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-bottom: 4px solid #EE1D6D;">
-            <span style="font-size: 40px; margin-bottom: 12px; display: inline-block;">🎉</span>
-            <h1 style="margin: 0; color: #ffffff; font-size: 26px; font-weight: 800; tracking-tight: -0.025em;">¡Tienes un cliente interesado!</h1>
-            <p style="margin: 8px 0 0; color: #94a3b8; font-size: 15px;">Un cliente ha solicitado información desde tu landing de Wootienda</p>
-          </td>
-        </tr>
+        ${brandHeader("¡Tienes un cliente interesado!", "Alguien pidió información desde tu tienda")}
         
         <!-- Content -->
         <tr>
