@@ -1,23 +1,20 @@
 "use client"
 
-import { useState, useMemo } from "react"
-import { ShoppingBag, MessageCircle, X } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { ImageOff, MessageCircle, X } from "lucide-react"
+import { CATEGORY_ICONS } from "@/lib/category-icons"
 
 // Categorías que muestran trabajos realizados, no algo que se venda.
 const SHOWCASE_CATEGORY = /clientes felices|galer[ií]a|testimonios|resultados/i
 
-/** Sin precio se invita a preguntarlo; las galerías no muestran ninguno. */
-function priceLabel({ price, category }: { price: number; category: string }) {
-  if (price > 0) return `$${price.toLocaleString()}`
-  return SHOWCASE_CATEGORY.test(category) ? null : "Consultar precio"
-}
-
-interface Product {
+export interface Product {
   id: string
   name: string
   description: string
   price: number
+  compare_at_price?: number
   image_url: string
+  images?: string[]
   category: string
 }
 
@@ -25,459 +22,417 @@ interface Tokens {
   text: string
   muted: string
   border: string
-  fade: string
   surface: string
-  chipBg: string
-  chipText: string
+  fade: string
 }
 
 interface ProductCatalogProps {
   products: Product[]
+  /** Ícono por nombre de categoría; las que no tengan usan la foto de un producto. */
+  categoryIcons?: Record<string, string>
+  /** Ícono vectorial por categoría (nombre de CATEGORY_ICONS), si no tiene imagen propia. */
+  categoryVectors?: Record<string, string>
+  /** Orden elegido en el panel; las que no estén van después, en el orden del catálogo. */
+  categoryOrder?: string[]
   primaryColor: string
-  whatsapp: string | null
+  onPrimary: string
+  whatsapp: string
   theme: string
   businessEmail: string | null
   businessName: string
-  bannerUrl: string
+  isFood: boolean
   tokens: Tokens
   showSearch: boolean
 }
 
-/* ------------------------------------------------------- círculo de categoría */
-function CategoryCircle({
-  id,
-  label,
-  image,
-  active,
-  primaryColor,
-  tokens,
-  onSelect,
-}: {
-  id: string
+const DISPLAY_FONT = { fontFamily: "var(--font-display), Georgia, serif" }
+
+const isOnSale = (p: Product) => p.price > 0 && (p.compare_at_price ?? 0) > p.price
+
+/** Sin precio se invita a preguntarlo; las galerías no muestran ninguno. */
+function Price({ product, tokens, className }: { product: Product; tokens: Tokens; className: string }) {
+  if (product.price > 0) {
+    return (
+      <span className={`flex flex-wrap items-baseline gap-x-2 ${className}`}>
+        <span className="font-bold">${product.price.toLocaleString()}</span>
+        {isOnSale(product) && (
+          <s className="text-[.85em]" style={{ color: tokens.muted }}>
+            <span className="sr-only">Antes </span>${product.compare_at_price!.toLocaleString()}
+          </s>
+        )}
+      </span>
+    )
+  }
+  if (SHOWCASE_CATEGORY.test(product.category)) return null
+  return <span className="block text-sm" style={{ color: tokens.muted }}>Consultar precio</span>
+}
+
+function Photo({ src, alt, tokens, className = "" }: { src: string; alt: string; tokens: Tokens; className?: string }) {
+  if (!src) {
+    return (
+      <span className="w-full h-full flex items-center justify-center" style={{ background: tokens.surface }}>
+        <ImageOff className="size-6" style={{ color: tokens.muted }} />
+      </span>
+    )
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={alt} loading="lazy" className={`w-full h-full object-cover ${className}`} />
+}
+
+/** Hoja inferior en móvil, ventana centrada en escritorio. */
+function Sheet({ label, onClose, tokens, children }: {
   label: string
-  image: string
-  active: boolean
-  primaryColor: string
+  onClose: () => void
   tokens: Tokens
-  onSelect: (id: string) => void
+  children: React.ReactNode
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    window.addEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [onClose])
+
   return (
-    <button
-      onClick={() => onSelect(id)}
-      className="flex flex-col items-center gap-2 shrink-0 w-[76px] bg-transparent border-0 cursor-pointer p-0"
-    >
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60" onClick={onClose}>
       <div
-        className="w-[76px] h-[76px] rounded-full overflow-hidden transition-all duration-300"
-        style={{
-          boxShadow: active
-            ? `0 0 0 3px ${primaryColor}, 0 0 0 6px ${tokens.fade}`
-            : `0 0 0 3px ${tokens.border}`,
-          opacity: active ? 1 : 0.72,
-        }}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl"
+        style={{ background: tokens.fade, color: tokens.text }}
       >
-        {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt={label} className="w-full h-full object-cover" loading="lazy" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center" style={{ background: tokens.surface }}>
-            <ShoppingBag className="size-5" style={{ color: tokens.muted }} />
-          </div>
+        <button
+          type="button"
+          autoFocus
+          onClick={onClose}
+          aria-label="Cerrar"
+          className="absolute top-3 right-3 z-10 size-11 rounded-full flex items-center justify-center bg-black/60 text-white cursor-pointer"
+        >
+          <X className="size-5" />
+        </button>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function ProductDetail({ product, tokens, primaryColor, onPrimary, ctaLabel, onRequest }: {
+  product: Product
+  tokens: Tokens
+  primaryColor: string
+  onPrimary: string
+  ctaLabel: string
+  onRequest: () => void
+}) {
+  const photos = Array.from(new Set([product.image_url, ...(product.images ?? [])].filter(Boolean)))
+  const [photo, setPhoto] = useState(photos[0] ?? "")
+  // Los textos importados traen saltos de Windows y renglones vacíos de más.
+  const description = product.description.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim()
+
+  return (
+    <>
+      <div className="aspect-square sm:aspect-[4/3] w-full">
+        <Photo src={photo} alt={product.name} tokens={tokens} />
+      </div>
+      {photos.length > 1 && (
+        <div className="flex gap-2 px-5 sm:px-7 pt-4 overflow-x-auto">
+          {photos.map((src, i) => (
+            <button
+              key={src}
+              type="button"
+              onClick={() => setPhoto(src)}
+              aria-label={`Ver foto ${i + 1}`}
+              aria-pressed={src === photo}
+              className="size-16 shrink-0 rounded-xl overflow-hidden cursor-pointer"
+              style={{ border: `2px solid ${src === photo ? primaryColor : "transparent"}` }}
+            >
+              <Photo src={src} alt="" tokens={tokens} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="p-5 sm:p-7">
+        <p className="text-sm" style={{ color: tokens.muted }}>{product.category}</p>
+        <h3 className="mt-1 mb-2 text-[28px] leading-tight text-balance" style={DISPLAY_FONT}>{product.name}</h3>
+        <Price product={product} tokens={tokens} className="text-xl" />
+        {description && (
+          <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line" style={{ color: tokens.muted }}>{description}</p>
         )}
       </div>
-      <span
-        className="text-[11px] text-center truncate w-full"
-        style={{ fontWeight: active ? 700 : 600, color: active ? tokens.text : tokens.muted }}
-      >
-        {label}
-      </span>
-    </button>
+      <div className="sticky bottom-0 px-5 sm:px-7 pb-5 pt-3" style={{ background: tokens.fade }}>
+        <button
+          type="button"
+          onClick={onRequest}
+          className="w-full h-[52px] rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+          style={{ background: primaryColor, color: onPrimary }}
+        >
+          <MessageCircle className="size-[18px]" />
+          {ctaLabel}
+        </button>
+      </div>
+    </>
   )
 }
 
 export function ProductCatalog({
   products,
+  categoryIcons,
+  categoryVectors,
+  categoryOrder,
   primaryColor,
+  onPrimary,
   whatsapp,
   theme,
   businessEmail,
   businessName,
-  bannerUrl,
+  isFood,
   tokens,
   showSearch,
 }: ProductCatalogProps) {
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedCategory, setSelectedCategory] = useState("all")
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [detail, setDetail] = useState<Product | null>(null)
-
-  const [isLeadModalOpen, setIsLeadModalOpen] = useState(false)
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  const [customerName, setCustomerName] = useState("")
-  const [customerPhone, setCustomerPhone] = useState("")
-  const [customerEmail, setCustomerEmail] = useState("")
-  const [isSendingLead, setIsSendingLead] = useState(false)
+  const [requested, setRequested] = useState<Product | null>(null)
+  const [customer, setCustomer] = useState({ name: "", phone: "", email: "" })
 
   const isDark = theme === "oscuro" || theme === "glassmorphism" || theme === "neon-glow"
 
-  /**
-   * Cada categoría se representa con la foto del primer producto que tenga
-   * imagen dentro de esa categoría. "Todos" usa el banner del negocio.
-   */
+  // Respeta el orden del catálogo; las galerías de trabajos cierran la página.
   const categories = useMemo(() => {
-    const map = new Map<string, string>()
-    products.forEach((p) => {
-      if (!p.category) return
-      if (!map.has(p.category) || (!map.get(p.category) && p.image_url)) {
-        map.set(p.category, p.image_url || "")
-      }
-    })
-    return Array.from(map.entries()).map(([name, image]) => ({ name, image }))
-  }, [products])
-
-  const filtered = products.filter((p) => {
-    const q = searchQuery.toLowerCase()
-    const matchesSearch =
-      !q ||
-      p.name.toLowerCase().includes(q) ||
-      p.description.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q)
-    const matchesCategory =
-      selectedCategory === "all" || p.category.toLowerCase() === selectedCategory.toLowerCase()
-    return matchesSearch && matchesCategory
-  })
-
-  /**
-   * Ritmo del catálogo: 1 destacado ancho, luego 2 en pareja, y se repite.
-   * Evita que la rejilla se lea como una tabla uniforme.
-   */
-  const rows = useMemo(() => {
-    const out: { kind: "featured" | "pair"; items: Product[] }[] = []
-    let i = 0
-    while (i < filtered.length) {
-      out.push({ kind: "featured", items: [filtered[i]] })
-      i += 1
-      if (i < filtered.length) {
-        out.push({ kind: "pair", items: filtered.slice(i, i + 2) })
-        i += 2
-      }
+    const map = new Map<string, Product[]>()
+    products.forEach((p) => map.set(p.category, [...(map.get(p.category) ?? []), p]))
+    const list = Array.from(map, ([name, items]) => ({
+      name,
+      items,
+      image: categoryIcons?.[name] || (categoryVectors?.[name] ? "" : items.find((p) => p.image_url)?.image_url || ""),
+      vector: categoryIcons?.[name] ? undefined : CATEGORY_ICONS[categoryVectors?.[name] ?? ""]?.icon,
+      showcase: SHOWCASE_CATEGORY.test(name),
+    }))
+    const rank = (name: string) => {
+      const i = categoryOrder?.indexOf(name) ?? -1
+      return i === -1 ? Number.MAX_SAFE_INTEGER : i
     }
-    return out
-  }, [filtered])
+    // sort es estable: sin orden elegido se mantiene el del catálogo.
+    return list.sort((a, b) => Number(a.showcase) - Number(b.showcase) || rank(a.name) - rank(b.name))
+  }, [products, categoryIcons, categoryVectors, categoryOrder])
 
-  const modalBg = isDark ? "#111113" : "#ffffff"
-  const modalText = isDark ? "#ffffff" : "#1b1917"
+  const query = showSearch ? searchQuery.trim().toLowerCase() : ""
+  const sections = categories
+    .filter((c) => !selectedCategory || c.name === selectedCategory)
+    .map((c) => ({
+      ...c,
+      items: c.items.filter((p) => !query || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(query)),
+    }))
+    .filter((c) => c.items.length > 0)
+
   const inputStyle: React.CSSProperties = {
     width: "100%",
-    padding: "10px 16px",
+    height: 48,
+    padding: "0 16px",
     borderRadius: 12,
-    border: `1px solid ${isDark ? "#2e2e33" : "#e2dcd3"}`,
-    background: isDark ? "#1a1a1f" : "#fbf9f6",
-    color: modalText,
-    fontSize: 14,
-    fontFamily: "inherit",
-    outline: "none",
+    border: `1px solid ${tokens.border}`,
+    background: tokens.surface,
+    color: tokens.text,
+    // Menos de 16px hace que iPhone acerque la página al escribir.
+    fontSize: 16,
+    colorScheme: isDark ? "dark" : "light",
   }
 
-  const handlePedir = (product: Product) => {
-    setSelectedProduct(product)
-    setIsLeadModalOpen(true)
-  }
-
-  const handleLeadSubmit = async (e: React.FormEvent) => {
+  const handleLeadSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedProduct) return
-    setIsSendingLead(true)
-    try {
-      if (businessEmail) {
-        // Sin await: si se espera, el navegador bloquea la ventana de WhatsApp.
-        fetch("/api/emails/inquiry", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          keepalive: true,
-          body: JSON.stringify({
-            productId: selectedProduct.id,
-            customerName,
-            customerPhone,
-            customerEmail,
-          }),
-        }).catch((err) => console.error("Error sending lead email:", err))
-      }
-    } catch (err) {
-      console.error("Error sending lead email:", err)
-    } finally {
-      setIsSendingLead(false)
-      setIsLeadModalOpen(false)
-      if (whatsapp) {
-        const text = `Hola ${businessName}, mi nombre es ${customerName} (Tel: ${customerPhone}). Estoy interesado en el producto: ${selectedProduct.name}${selectedProduct.price > 0 ? ` ($${selectedProduct.price.toLocaleString()})` : ""}.`
-        window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
-      } else {
-        alert("¡Solicitud recibida! El negocio se pondrá en contacto contigo.")
-      }
-      setCustomerName("")
-      setCustomerPhone("")
-      setCustomerEmail("")
-      setSelectedProduct(null)
+    if (!requested) return
+    if (businessEmail) {
+      // Sin await: si se espera, el navegador bloquea la ventana de WhatsApp.
+      fetch("/api/emails/inquiry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          productId: requested.id,
+          customerName: customer.name,
+          customerPhone: customer.phone,
+          customerEmail: customer.email,
+        }),
+      }).catch((err) => console.error("Error sending lead email:", err))
     }
+    if (whatsapp) {
+      const price = requested.price > 0 ? ` ($${requested.price.toLocaleString()})` : ""
+      const text = `Hola ${businessName}, mi nombre es ${customer.name} (Tel: ${customer.phone}). Me interesa: ${requested.name}${price}.`
+      window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
+    } else {
+      alert("¡Solicitud recibida! El negocio se pondrá en contacto contigo.")
+    }
+    setCustomer({ name: "", phone: "", email: "" })
+    setRequested(null)
   }
 
-  const priceTag = (product: { price: number; category: string }, big: boolean) => {
-    const label = priceLabel(product)
-    if (!label) return null
-    return (
-    <span
-      className="shrink-0 rounded-full font-extrabold"
-      style={{
-        background: "#fff",
-        color: "#1b1917",
-        padding: big ? "7px 13px" : "5px 11px",
-        fontSize: big ? 14 : 13,
-      }}
-    >
+  const field = (key: keyof typeof customer, label: string, type: string, autoComplete: string, required: boolean) => (
+    <label className="flex flex-col gap-1.5 text-sm font-semibold">
       {label}
-    </span>
-    )
-  }
-
-  const overlay = (strong: boolean) => ({
-    background: `linear-gradient(180deg, rgba(0,0,0,0) ${strong ? 30 : 35}%, rgba(0,0,0,${strong ? 0.82 : 0.85}) 100%)`,
-  })
+      <input
+        type={type}
+        required={required}
+        autoComplete={autoComplete}
+        value={customer[key]}
+        onChange={(e) => setCustomer((c) => ({ ...c, [key]: e.target.value }))}
+        style={inputStyle}
+      />
+    </label>
+  )
 
   return (
-    <div className="py-6">
-      {/* Buscador — se abre justo debajo del banner, antes de las categorías */}
+    <div className="pt-6">
       {showSearch && (
         <input
-          type="text"
+          type="search"
           autoFocus
-          placeholder="Buscar productos..."
+          aria-label="Buscar en el catálogo"
+          placeholder={isFood ? "Buscar en el menú" : "Buscar un servicio"}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="mb-4"
+          className="mb-6"
           style={inputStyle}
         />
       )}
 
-      {/* Categorías en círculo */}
-      <div className="flex gap-[18px] overflow-x-auto pt-2.5 pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <CategoryCircle
-          id="all"
-          label="Todos"
-          image={bannerUrl}
-          active={selectedCategory.toLowerCase() === "all"}
-          primaryColor={primaryColor}
-          tokens={tokens}
-          onSelect={setSelectedCategory}
-        />
-        {categories.map((c) => (
-          <CategoryCircle
-            key={c.name}
-            id={c.name}
-            label={c.name}
-            image={c.image}
-            active={selectedCategory.toLowerCase() === c.name.toLowerCase()}
-            primaryColor={primaryColor}
-            tokens={tokens}
-            onSelect={setSelectedCategory}
-          />
-        ))}
-      </div>
-
-      {/* Rejilla mixta */}
-      {filtered.length > 0 ? (
-        <div className="flex flex-col gap-3.5 mt-8">
-          {rows.map((row, ri) =>
-            row.kind === "featured" ? (
-              <button
-                key={row.items[0].id}
-                onClick={() => setDetail(row.items[0])}
-                className="relative rounded-[20px] overflow-hidden aspect-[16/10] w-full p-0 border-0 cursor-pointer bg-transparent group"
-                style={{ boxShadow: isDark ? "none" : "0 8px 24px rgba(27,25,23,.08)" }}
-              >
-                {row.items[0].image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={row.items[0].image_url} alt={row.items[0].name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center" style={{ background: tokens.surface }}>
-                    <ShoppingBag className="size-10" style={{ color: tokens.muted }} />
-                  </div>
-                )}
-                <div className="absolute inset-0" style={overlay(true)} />
-                {row.items[0].category && (
-                  <span
-                    className="absolute top-3.5 left-3.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[.12em] backdrop-blur-sm"
-                    style={{ background: tokens.chipBg, color: tokens.chipText }}
-                  >
-                    {row.items[0].category}
-                  </span>
-                )}
-                <div className="absolute left-4 right-4 bottom-3.5 flex items-end justify-between gap-3 text-white text-left">
-                  <div className="flex flex-col gap-1 min-w-0">
-                    <h3 className="text-[17px] font-bold tracking-tight truncate">{row.items[0].name}</h3>
-                    {row.items[0].description && (
-                      <p className="text-xs leading-snug text-white/70 line-clamp-1">{row.items[0].description}</p>
-                    )}
-                  </div>
-                  {priceTag(row.items[0], true)}
-                </div>
-              </button>
-            ) : (
-              <div key={`pair-${ri}`} className="grid grid-cols-2 gap-3.5">
-                {row.items.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setDetail(p)}
-                    className="relative rounded-[20px] overflow-hidden aspect-[3/4] p-0 border-0 cursor-pointer bg-transparent group"
-                    style={{ boxShadow: isDark ? "none" : "0 8px 24px rgba(27,25,23,.08)" }}
-                  >
-                    {p.image_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.image_url} alt={p.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center" style={{ background: tokens.surface }}>
-                        <ShoppingBag className="size-8" style={{ color: tokens.muted }} />
-                      </div>
-                    )}
-                    <div className="absolute inset-0" style={overlay(false)} />
-                    <div className="absolute left-3.5 right-3.5 bottom-3 flex flex-col gap-1.5 text-white text-left">
-                      <h3 className="text-sm font-bold leading-tight line-clamp-2">{p.name}</h3>
-                      <span className="text-sm font-extrabold" style={{ color: isDark ? primaryColor : "#fff" }}>
-                        {priceLabel(p)}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )
-          )}
-        </div>
-      ) : (
-        <div className="py-16 text-center rounded-2xl mt-8" style={{ border: `1px dashed ${tokens.border}` }}>
-          <ShoppingBag className="size-9 mx-auto mb-3" style={{ color: tokens.muted, opacity: 0.5 }} />
-          <p className="font-medium" style={{ color: tokens.muted }}>
-            No se encontraron productos en esta sección.
-          </p>
-        </div>
-      )}
-
-      {/* Detalle */}
-      {detail && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm">
-          <div
-            className="w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-2xl"
-            style={{ background: modalBg, color: modalText }}
-          >
-            <div className="relative aspect-[4/3] w-full">
-              {detail.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={detail.image_url} alt={detail.name} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center" style={{ background: tokens.surface }}>
-                  <ShoppingBag className="size-14" style={{ color: tokens.muted }} />
-                </div>
-              )}
-              <button
-                onClick={() => setDetail(null)}
-                className="absolute top-4 right-4 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white border-0 cursor-pointer"
-                aria-label="Cerrar"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="p-6 md:p-7 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                {detail.category && (
-                  <span
-                    className="text-[10px] font-black uppercase tracking-[.14em] px-3 py-1 rounded-full"
-                    style={{ backgroundColor: `${primaryColor}1a`, color: primaryColor }}
-                  >
-                    {detail.category}
-                  </span>
-                )}
-                {priceLabel(detail) && <span className="text-2xl font-extrabold">{priceLabel(detail)}</span>}
-              </div>
-
-              <h3 className="text-xl font-extrabold tracking-tight">{detail.name}</h3>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: isDark ? "rgba(255,255,255,.7)" : "#6f6862" }}>
-                {detail.description || "Este producto no tiene una descripción detallada."}
-              </p>
-
-              <div className="flex items-center gap-3 pt-4" style={{ borderTop: `1px solid ${isDark ? "#2e2e33" : "#ece7e0"}` }}>
+      {/* Tocar la categoría activa vuelve a mostrar todo */}
+      {categories.length > 1 && (
+        <div className="-mx-4 md:mx-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex w-max mx-auto gap-3 md:gap-8 px-4 py-2">
+            {categories.map((c) => {
+              const active = selectedCategory === c.name
+              return (
                 <button
-                  onClick={() => setDetail(null)}
-                  className="flex-1 h-12 text-[13px] font-bold rounded-2xl cursor-pointer border-0 bg-transparent"
-                  style={{ color: isDark ? "rgba(255,255,255,.7)" : "#6f6862" }}
-                >
-                  Volver
-                </button>
-                <button
-                  onClick={() => {
-                    const p = detail
-                    setDetail(null)
-                    handlePedir(p)
-                  }}
-                  className="flex-1 h-12 text-[13px] font-bold text-white rounded-2xl flex items-center justify-center gap-2 cursor-pointer border-0 transition-transform hover:-translate-y-0.5"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  <MessageCircle className="size-4" />
-                  Pedir
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Captura de lead */}
-      {isLeadModalOpen && selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm">
-          <div
-            className="w-full sm:max-w-md p-6 rounded-t-[28px] sm:rounded-[28px] shadow-2xl"
-            style={{ background: modalBg, color: modalText }}
-          >
-            <h3 className="text-xl font-extrabold mb-1.5">Completa tu solicitud</h3>
-            <p className="text-sm mb-5" style={{ color: isDark ? "rgba(255,255,255,.65)" : "#6f6862" }}>
-              Ingresa tus datos para pedir <strong>{selectedProduct.name}</strong>
-              {selectedProduct.price > 0 ? ` ($${selectedProduct.price.toLocaleString()})` : ""}.
-            </p>
-
-            <form onSubmit={handleLeadSubmit} className="flex flex-col gap-4">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-[.1em]" style={{ color: isDark ? "rgba(255,255,255,.6)" : "#8a837b" }}>Tu nombre *</span>
-                <input type="text" required placeholder="Ej: Juan Pérez" value={customerName} onChange={(e) => setCustomerName(e.target.value)} style={inputStyle} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-[.1em]" style={{ color: isDark ? "rgba(255,255,255,.6)" : "#8a837b" }}>Teléfono / WhatsApp *</span>
-                <input type="tel" required placeholder="Ej: +57 300 123 4567" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} style={inputStyle} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-[.1em]" style={{ color: isDark ? "rgba(255,255,255,.6)" : "#8a837b" }}>Email (opcional)</span>
-                <input type="email" placeholder="Ej: juan@gmail.com" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} style={inputStyle} />
-              </label>
-
-              <div className="flex items-center gap-3 pt-2">
-                <button
+                  key={c.name}
                   type="button"
-                  onClick={() => {
-                    setIsLeadModalOpen(false)
-                    setSelectedProduct(null)
-                  }}
-                  className="flex-1 h-12 text-[13px] font-bold rounded-2xl cursor-pointer border-0 bg-transparent"
-                  style={{ color: isDark ? "rgba(255,255,255,.7)" : "#6f6862" }}
+                  aria-pressed={active}
+                  onClick={() => setSelectedCategory(active ? null : c.name)}
+                  className="w-[88px] md:w-28 flex flex-col items-center gap-2.5 cursor-pointer transition-opacity"
+                  style={{ opacity: selectedCategory && !active ? 0.55 : 1 }}
                 >
-                  Cancelar
+                  <span
+                    className="size-20 md:size-24 rounded-full overflow-hidden block"
+                    style={{ boxShadow: active ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
+                  >
+                    {c.vector ? (
+                      <span className="size-full flex items-center justify-center" style={{ background: primaryColor, color: onPrimary }}>
+                        <c.vector className="size-9 md:size-10" strokeWidth={1.5} aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <Photo src={c.image} alt="" tokens={tokens} />
+                    )}
+                  </span>
+                  <span className="text-[13px] md:text-sm font-semibold leading-tight text-center text-balance">{c.name}</span>
                 </button>
-                <button
-                  type="submit"
-                  disabled={isSendingLead}
-                  className="flex-1 h-12 text-[13px] font-bold text-white rounded-2xl cursor-pointer border-0 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
-                  style={{ backgroundColor: primaryColor }}
-                >
-                  {isSendingLead ? "Procesando..." : "Confirmar y pedir"}
-                </button>
-              </div>
-            </form>
+              )
+            })}
           </div>
         </div>
+      )}
+
+      {sections.map((section) => (
+        <section key={section.name} className="mt-10 md:mt-14">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 className="text-[32px] md:text-4xl leading-tight" style={DISPLAY_FONT}>{section.name}</h2>
+            {selectedCategory && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(null)}
+                className="min-h-11 shrink-0 text-sm font-semibold underline underline-offset-4 cursor-pointer"
+              >
+                Ver todo
+              </button>
+            )}
+          </div>
+
+          {section.showcase ? (
+            <div className="mt-4 grid grid-cols-3 md:grid-cols-5 gap-1.5 md:gap-3">
+              {section.items.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-label={p.name}
+                  onClick={() => setDetail(p)}
+                  className="aspect-square rounded-lg md:rounded-xl overflow-hidden cursor-pointer group"
+                >
+                  <Photo src={p.image_url} alt="" tokens={tokens} className="transition-transform duration-500 group-hover:scale-105" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-7 md:gap-x-5">
+              {section.items.map((p) => (
+                <button key={p.id} type="button" onClick={() => setDetail(p)} className="text-left flex flex-col cursor-pointer group">
+                  <span className="relative block w-full aspect-square rounded-2xl overflow-hidden">
+                    <Photo src={p.image_url} alt="" tokens={tokens} className="transition-transform duration-500 group-hover:scale-105" />
+                    {isOnSale(p) && (
+                      <span
+                        className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                        style={{ background: primaryColor, color: onPrimary }}
+                      >
+                        Oferta
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-3 mb-1 text-[15px] md:text-base font-semibold leading-snug line-clamp-3">{p.name}</span>
+                  <Price product={p} tokens={tokens} className="text-[15px] md:text-base" />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+
+      {sections.length === 0 && (
+        <p className="py-20 text-center text-base" style={{ color: tokens.muted }}>
+          {query ? `No encontramos nada para “${searchQuery.trim()}”.` : "Este catálogo aún no tiene publicaciones."}
+        </p>
+      )}
+
+      {detail && (
+        <Sheet label={detail.name} onClose={() => setDetail(null)} tokens={tokens}>
+          <ProductDetail
+            product={detail}
+            tokens={tokens}
+            primaryColor={primaryColor}
+            onPrimary={onPrimary}
+            ctaLabel={isFood ? "Pedir" : "Consultar"}
+            onRequest={() => {
+              setRequested(detail)
+              setDetail(null)
+            }}
+          />
+        </Sheet>
+      )}
+
+      {requested && (
+        <Sheet label="Tus datos" onClose={() => setRequested(null)} tokens={tokens}>
+          <form onSubmit={handleLeadSubmit} className="p-6 sm:p-7 flex flex-col gap-4">
+            <div className="pr-12">
+              <h3 className="text-[28px] leading-tight" style={DISPLAY_FONT}>Tus datos</h3>
+              <p className="mt-1 text-[15px]" style={{ color: tokens.muted }}>{requested.name}</p>
+            </div>
+            {field("name", "Nombre", "text", "name", true)}
+            {field("phone", "Teléfono o WhatsApp", "tel", "tel", true)}
+            {field("email", "Correo (opcional)", "email", "email", false)}
+            <button
+              type="submit"
+              className="mt-2 h-[52px] rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              style={{ background: primaryColor, color: onPrimary }}
+            >
+              <MessageCircle className="size-[18px]" />
+              {whatsapp ? "Continuar en WhatsApp" : "Enviar solicitud"}
+            </button>
+          </form>
+        </Sheet>
       )}
     </div>
   )

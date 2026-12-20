@@ -23,7 +23,9 @@ import {
   Loader2,
   UploadCloud,
   X,
+  LayoutTemplate,
 } from "lucide-react"
+import { STORE_TEMPLATES, resolveTemplate } from "@/lib/store-templates"
 import Image from "next/image"
 
 const MAX_UPLOAD_BYTES = 1024 * 1024
@@ -86,6 +88,9 @@ export default function AppearancePage() {
   const [primaryColor, setPrimaryColor] = useState("#EE1D6D")
   const [theme, setTheme] = useState("claro")
   const [typography, setTypography] = useState("default")
+  const [template, setTemplate] = useState("profesional")
+  // Si la base aún no tiene la columna "template", no se intenta guardarla.
+  const [canSaveTemplate, setCanSaveTemplate] = useState(false)
 
   // Upload state
   const [isUploadingBanner, setIsUploadingBanner] = useState(false)
@@ -112,6 +117,8 @@ export default function AppearancePage() {
           setPrimaryColor(business.primary_color || "#EE1D6D")
           setTheme(business.theme || "claro")
           setTypography(business.typography || "default")
+          setTemplate(resolveTemplate(business.template, business.category))
+          setCanSaveTemplate("template" in business)
         }
       } catch (err) {
         console.error("Error loading appearance data:", err)
@@ -140,6 +147,7 @@ export default function AppearancePage() {
           primary_color: primaryColor,
           theme: theme,
           typography: typography,
+          ...(canSaveTemplate ? { template } : {}),
         })
         .eq("id", businessId)
 
@@ -461,6 +469,45 @@ export default function AppearancePage() {
                 />
               </div>
             </div>
+          </section>
+
+          {/* Template Section */}
+          <section className="bg-card rounded-2xl border border-border/50 p-6 md:p-8">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                <LayoutTemplate className="size-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold">Plantilla</h2>
+                <p className="text-sm text-muted-foreground">
+                  La estructura de tu página: portada, catálogo y secciones. Los colores los define el tema.
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {STORE_TEMPLATES.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => {
+                    if (!requireLicense()) return
+                    setTemplate(t.id)
+                  }}
+                  className={`text-left p-4 rounded-xl border-2 transition-all duration-200 cursor-pointer ${
+                    template === t.id
+                      ? "border-primary bg-primary/5 shadow-sm"
+                      : "border-border hover:border-primary/30 hover:bg-secondary/30"
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-bold text-foreground">{t.name}</span>
+                    {template === t.id && <Check className="size-4 text-primary" />}
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{t.description}</p>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground mt-4">Pronto habrá más plantillas según el tipo de negocio.</p>
           </section>
 
           {/* Themes Section */}
