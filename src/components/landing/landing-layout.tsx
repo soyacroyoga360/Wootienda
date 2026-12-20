@@ -293,9 +293,14 @@ export function LandingLayout({ business }: LandingLayoutProps) {
       { label: "YouTube", href: socialHref(business.socials?.youtube ?? "", "https://youtube.com/"), Icon: IconYoutube },
     ].filter((s) => s.href)
 
+    // Efecto del sitio anterior: al pasar el mouse el botón sube 8px (0.3s) y se
+    // rellena de blanco con el borde blanco; los colores cambian al instante.
+    // La sombra evita que se pierda sobre el fondo blanco en escritorio.
     const buttonClass =
-      "w-full h-[52px] rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 transition-transform active:scale-[.98] hover:-translate-y-0.5"
-    const outlineStyle = { border: `1.5px solid ${T.text}`, color: T.text }
+      "w-full h-[52px] rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 bg-(--btn-bg) text-(--btn-fg) transition-transform duration-300 ease-out hover:-translate-y-2 hover:bg-white hover:text-[#111] hover:border-white! hover:shadow-lg focus-visible:-translate-y-2"
+    const buttonVars = (bg: string, fg: string, border: string) =>
+      ({ "--btn-bg": bg, "--btn-fg": fg, border: `1.5px solid ${border}` }) as React.CSSProperties
+    const outlineStyle = buttonVars("transparent", T.text, T.text)
 
     return (
       <div className="relative min-h-dvh overflow-hidden" style={{ background: T.bg, color: T.text, fontFamily }}>
@@ -324,7 +329,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
             )}
 
             <nav className="mt-8 w-full max-w-[300px] flex flex-col gap-3">
-              <a href="#servicios" className={buttonClass} style={{ background: business.primary_color, color: onPrimary }}>
+              <a href="#servicios" className={buttonClass} style={buttonVars(business.primary_color, onPrimary, business.primary_color)}>
                 {mainTabLabel}
               </a>
               <a href="#informacion" className={buttonClass} style={outlineStyle}>
