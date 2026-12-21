@@ -35,6 +35,7 @@ import {
   Globe,
 } from "lucide-react"
 import Image from "next/image"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 interface Product {
   id: string
@@ -128,6 +129,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export default function ProductsPage() {
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const [products, setProducts] = useState<Product[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -185,13 +188,13 @@ export default function ProductsPage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return
-        setUserId(user.id)
+        setUserId(ownerId ?? user.id)
 
         // 1. Get business
         const { data: business } = await supabase
           .from("businesses")
           .select("id")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
 
         if (business) {
@@ -207,7 +210,7 @@ export default function ProductsPage() {
     }
     loadData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase])
+  }, [supabase, ownerId])
 
   const openAddModal = () => {
     if (!requireLicense()) return

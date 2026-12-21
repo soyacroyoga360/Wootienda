@@ -27,6 +27,7 @@ import {
 } from "lucide-react"
 import { STORE_TEMPLATES, resolveTemplate } from "@/lib/store-templates"
 import Image from "next/image"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const MAX_UPLOAD_BYTES = 1024 * 1024
 
@@ -76,6 +77,8 @@ const proThemes = [
 
 export default function AppearancePage() {
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [businessId, setBusinessId] = useState<string | null>(null)
@@ -102,12 +105,12 @@ export default function AppearancePage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return
-        setUserId(user.id)
+        setUserId(ownerId ?? user.id)
 
         const { data: business } = await supabase
           .from("businesses")
           .select("*")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
 
         if (business) {
@@ -128,7 +131,7 @@ export default function AppearancePage() {
       }
     }
     loadAppearance()
-  }, [supabase])
+  }, [supabase, ownerId])
 
   const handleSave = async () => {
     if (!requireLicense()) return

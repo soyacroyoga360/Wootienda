@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { ArrowDown, ArrowUp, ImageOff, Loader2, Shapes, UploadCloud } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const MAX_UPLOAD_BYTES = 1024 * 1024
 
@@ -47,6 +48,8 @@ function readableOn(hex: string) {
 
 export default function CategoriesPage() {
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const { requireLicense } = useLicense()
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -63,12 +66,12 @@ export default function CategoriesPage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return
-        setUserId(user.id)
+        setUserId(ownerId ?? user.id)
 
         const { data: business } = await supabase
           .from("businesses")
           .select("id, primary_color")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
         if (!business) return
         setBusinessId(business.id)
@@ -123,7 +126,7 @@ export default function CategoriesPage() {
       }
     }
     load()
-  }, [supabase])
+  }, [supabase, ownerId])
 
   const update = (i: number, patch: Partial<CategoryRow>) =>
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)))

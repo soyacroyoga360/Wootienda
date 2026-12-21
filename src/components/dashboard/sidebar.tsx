@@ -12,6 +12,7 @@ import {
   Store,
   Package,
   Shapes,
+  Users,
   Palette,
   MessageSquareText,
   BookOpenText,
@@ -23,6 +24,7 @@ import {
   ChevronRight,
   ShieldCheck,
 } from "lucide-react"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const navItems = [
   {
@@ -44,6 +46,11 @@ const navItems = [
     label: "Categorías",
     href: "/dashboard/categories",
     icon: Shapes,
+  },
+  {
+    label: "Equipo",
+    href: "/dashboard/team",
+    icon: Users,
   },
   {
     label: "Apariencia",
@@ -70,13 +77,17 @@ const navItems = [
 interface DashboardSidebarProps {
   initialSlug?: string
   isAdmin?: boolean
+  /** En modo soporte se oculta la configuración de la cuenta, que es del cliente. */
+  supportMode?: boolean
 }
 
-export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false }: DashboardSidebarProps) {
+export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false, supportMode = false }: DashboardSidebarProps) {
   const pathname = usePathname()
   const [isOpen, setIsOpen] = useState(false)
   const [businessSlug, setBusinessSlug] = useState<string>(initialSlug)
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
 
   useEffect(() => {
     setBusinessSlug(initialSlug)
@@ -90,7 +101,7 @@ export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false 
           const { data: business } = await supabase
             .from("businesses")
             .select("slug")
-            .eq("user_id", user.id)
+            .eq("user_id", ownerId ?? user.id)
             .maybeSingle()
           
           if (business?.slug) {
@@ -104,7 +115,7 @@ export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false 
     if (businessSlug === "cafe-sierra") {
       getSlug()
     }
-  }, [supabase, businessSlug])
+  }, [supabase, businessSlug, ownerId])
 
   return (
     <>
@@ -142,7 +153,7 @@ export function DashboardSidebar({ initialSlug = "cafe-sierra", isAdmin = false 
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {navItems.filter((item) => isAdmin || item.href !== "/dashboard/blog").map((item) => {
+          {navItems.filter((item) => (isAdmin || item.href !== "/dashboard/blog") && !(supportMode && item.href === "/dashboard/settings")).map((item) => {
             const isActive =
               pathname === item.href ||
               (item.href !== "/dashboard" && pathname.startsWith(item.href))

@@ -28,7 +28,7 @@ async function loadUsers(): Promise<AdminUser[]> {
   }
 
   const [businesses, licenses] = await Promise.all([
-    db.from("businesses").select("user_id, business_name, slug, phone, whatsapp"),
+    db.from("businesses").select("id, user_id, business_name, slug, phone, whatsapp"),
     db.from("licenses").select("user_id, expires_at, billing_cycle, ai_expires_at"),
   ])
   if (businesses.error) throw businesses.error
@@ -46,6 +46,7 @@ async function loadUsers(): Promise<AdminUser[]> {
       id: user.id,
       email: user.email ?? "",
       name: (metadata?.full_name as string) || business?.business_name || "Sin nombre",
+      businessId: business?.id ?? null,
       businessName: business?.business_name ?? null,
       slug: business?.slug ?? null,
       phone: business?.whatsapp || business?.phone || null,

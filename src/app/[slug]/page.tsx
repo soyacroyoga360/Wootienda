@@ -166,6 +166,13 @@ export default async function BusinessLandingPage({ params }: PageProps) {
       })
       const categoryOrder = (dbCategories ?? []).map((c) => c.name)
 
+      // Personas de la sección Nosotros
+      const { data: dbTeam } = await supabase
+        .from("team_members")
+        .select("id, name, role, bio, photo_url")
+        .eq("business_id", dbBusiness.id)
+        .order("display_order", { ascending: true })
+
       // 3. Cargar enlaces de redes sociales de la tabla social_links
       const { data: dbSocialLinks } = await supabase
         .from("social_links")
@@ -193,7 +200,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
       business = {
         id: dbBusiness.id,
         name: dbBusiness.business_name,
-        description: dbBusiness.description || "¡Bienvenido a nuestro negocio!",
+        description: dbBusiness.description || "",
         tagline: dbBusiness.short_description || "",
         banner_url: dbBusiness.banner_url || "https://images.unsplash.com/photo-1497935586351-b67a49e012bf?q=80&w=2071&auto=format&fit=crop",
         logo_url: dbBusiness.logo_url || null,
@@ -232,6 +239,8 @@ export default async function BusinessLandingPage({ params }: PageProps) {
         categoryOrder,
         reviews: dbReviews || [],
         googleRating,
+        team: dbTeam ?? [],
+        aboutPhotos: dbBusiness.about_photos ?? [],
       }
     }
   } catch (err) {

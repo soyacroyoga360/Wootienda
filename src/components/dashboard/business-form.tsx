@@ -27,6 +27,7 @@ import {
   Share2,
   Star,
 } from "lucide-react"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const businessSchema = z.object({
   name: z.string().min(2, "Mínimo 2 caracteres").max(100),
@@ -53,6 +54,8 @@ type BusinessFormData = z.infer<typeof businessSchema>
 export function BusinessForm() {
   const [isLoading, setIsLoading] = useState(false)
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const { requireLicense } = useLicense()
 
   const {
@@ -101,7 +104,7 @@ export function BusinessForm() {
         const { data: business } = await supabase
           .from("businesses")
           .select("*")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
 
         if (business) {
@@ -141,7 +144,7 @@ export function BusinessForm() {
       }
     }
     loadBusinessData()
-  }, [supabase, reset])
+  }, [supabase, reset, ownerId])
 
   async function onSubmit(data: BusinessFormData) {
     if (!requireLicense()) return
@@ -154,7 +157,7 @@ export function BusinessForm() {
       let { data: business } = await supabase
         .from("businesses")
         .select("id")
-        .eq("user_id", user.id)
+        .eq("user_id", ownerId ?? user.id)
         .maybeSingle()
 
       if (!business) {
@@ -162,7 +165,7 @@ export function BusinessForm() {
         const { data: newBusiness, error: insertError } = await supabase
           .from("businesses")
           .insert({
-            user_id: user.id,
+            user_id: ownerId ?? user.id,
             slug: generatedSlug,
             business_name: data.name,
             description: data.description,
@@ -289,11 +292,14 @@ export function BusinessForm() {
             <Label htmlFor="description">Descripción</Label>
             <textarea
               id="description"
-              rows={3}
+              rows={4}
               placeholder="Describe brevemente tu negocio..."
               className="flex w-full rounded-xl border border-input bg-background px-4 py-3 text-sm transition-all duration-200 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary resize-none"
               {...register("description")}
             />
+            <p className="text-xs text-muted-foreground">
+              Aparece en la sección Nosotros de tu página. Las personas del equipo se agregan en Equipo.
+            </p>
             {errors.description && (
               <p className="text-sm text-destructive">
                 {errors.description.message}
@@ -312,7 +318,7 @@ export function BusinessForm() {
           <div>
             <h2 className="text-lg font-semibold">Contacto</h2>
             <p className="text-sm text-muted-foreground">
-              Cómo pueden contactarte los clientes
+              Se muestran en la sección Contacto de tu página
             </p>
           </div>
         </div>
@@ -390,7 +396,7 @@ export function BusinessForm() {
           <div>
             <h2 className="text-lg font-semibold">Ubicación</h2>
             <p className="text-sm text-muted-foreground">
-              Dónde se encuentra tu negocio
+              Con la dirección aparece el mapa en la sección Contacto de tu página
             </p>
           </div>
         </div>

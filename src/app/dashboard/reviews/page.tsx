@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
 import { Star, MessageSquareText, Trash2, Loader2 } from "lucide-react"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 interface Review {
   id: string
@@ -18,6 +19,8 @@ interface Review {
 
 export default function ReviewsPage() {
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const { requireLicense } = useLicense()
   const [reviews, setReviews] = useState<Review[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -32,7 +35,7 @@ export default function ReviewsPage() {
         const { data: business } = await supabase
           .from("businesses")
           .select("id")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
 
         if (business) {
@@ -52,7 +55,7 @@ export default function ReviewsPage() {
       }
     }
     loadReviews()
-  }, [supabase])
+  }, [supabase, ownerId])
 
   const handleDelete = async (review: Review) => {
     if (!requireLicense()) return

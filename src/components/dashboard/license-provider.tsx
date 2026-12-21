@@ -32,6 +32,8 @@ interface LicenseProviderProps {
   requestedCycle: string
   aiExpiresAt: string | null
   currency: Currency
+  /** Modo soporte: el administrador edita aunque la licencia del cliente esté vencida. */
+  supportMode?: boolean
   children: React.ReactNode
 }
 
@@ -41,19 +43,20 @@ export function LicenseProvider({
   requestedCycle,
   aiExpiresAt,
   currency,
+  supportMode = false,
   children,
 }: LicenseProviderProps) {
   const router = useRouter()
   // El layout monta este componente con key={expiresAt}: al renovar, se reinicia.
   const [status, setStatus] = useState<LicenseStatus>(() => getLicenseStatus(expiresAt))
-  const [isOpen, setIsOpen] = useState(() => status === "pending" || status === "expired")
+  const [isOpen, setIsOpen] = useState(() => !supportMode && (status === "pending" || status === "expired"))
 
   const requireLicense = useCallback(() => {
-    if (isLicenseActive(expiresAt)) return true
+    if (supportMode || isLicenseActive(expiresAt)) return true
     setStatus(getLicenseStatus(expiresAt))
     setIsOpen(true)
     return false
-  }, [expiresAt])
+  }, [expiresAt, supportMode])
 
   const [isAiOpen, setIsAiOpen] = useState(false)
   const hasAi = isLicenseActive(expiresAt) && isLicenseActive(aiExpiresAt)
@@ -67,7 +70,7 @@ export function LicenseProvider({
   const aiWhatsapp = supportUrl(`Hola, quiero el plan de IA para mi Wootienda. Mi cuenta: ${email}`)
 
   const isPending = status === "pending"
-  const blocked = isPending || status === "expired"
+  const blocked = !supportMode && (isPending || status === "expired")
   const title = isPending ? "Activa tu licencia" : "Tu licencia venció"
   const detail = isPending
     ? "Tu cuenta está creada, pero aún no tiene una licencia activa. Comunícate con soporte para activarla y empezar a publicar."
@@ -93,7 +96,7 @@ export function LicenseProvider({
         </div>
       )}
 
-      {status === "expiring" && expiresAt && (
+      {!supportMode && status === "expiring" && expiresAt && (
         <div className="flex items-center gap-3 p-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 mb-6">
           <AlertTriangle className="size-5 text-amber-600 shrink-0" />
           <p className="flex-1 text-sm">
