@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Loader2, Plus, Trash2, UploadCloud, UserRound, Users, X } from "lucide-react"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
@@ -26,6 +27,8 @@ const newMember = (): MemberRow => ({ id: crypto.randomUUID(), name: "", role: "
 
 export default function TeamPage() {
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const { requireLicense } = useLicense()
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
@@ -42,12 +45,12 @@ export default function TeamPage() {
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (!user) return
-        setUserId(user.id)
+        setUserId(ownerId ?? user.id)
 
         const { data: business } = await supabase
           .from("businesses")
           .select("id, about_photos")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
         if (!business) return
         setBusinessId(business.id)
@@ -78,7 +81,7 @@ export default function TeamPage() {
       }
     }
     load()
-  }, [supabase])
+  }, [supabase, ownerId])
 
   const update = (id: string, patch: Partial<MemberRow>) =>
     setRows((r) => r.map((row) => (row.id === id ? { ...row, ...patch } : row)))

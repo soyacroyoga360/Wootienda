@@ -942,6 +942,151 @@ create trigger businesses_protect_columns
   before insert or update on public.businesses
   for each row execute function public.protect_business_columns();
 
+-- ============================================================
+-- Modo soporte: los administradores de Wootienda editan cualquier tienda
+-- desde su propia cuenta, sin la contraseña del cliente.
+-- Quién es administrador lo decide esta tabla (solo el service role escribe).
+-- ============================================================
+create table if not exists public.platform_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz default now()
+);
+alter table public.platform_admins enable row level security;
+revoke all on public.platform_admins from anon, authenticated;
+
+create or replace function public.is_platform_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select exists (select 1 from public.platform_admins where user_id = (select auth.uid()));
+$;
+revoke execute on function public.is_platform_admin() from public, anon;
+grant execute on function public.is_platform_admin() to authenticated;
+
+do $
+declare
+  t text;
+begin
+  foreach t in array array['businesses', 'product_categories', 'products', 'social_links', 'reviews', 'team_members'] loop
+    execute format('drop policy if exists "Admins: full access" on public.%I', t);
+    execute format(
+      'create policy "Admins: full access" on public.%I for all to authenticated using (public.is_platform_admin()) with check (public.is_platform_admin())',
+      t
+    );
+  end loop;
+end;
+$;
+
+-- Fotos: el administrador puede leer y escribir en la carpeta de cualquier cliente.
+drop policy if exists "Business assets: admins full access" on storage.objects;
+create policy "Business assets: admins full access"
+  on storage.objects for all to authenticated
+  using (bucket_id = 'business-assets' and public.is_platform_admin())
+  with check (bucket_id = 'business-assets' and public.is_platform_admin());
+
+-- La licencia no frena al administrador (ayuda también a quien la tiene vencida).
+create or replace function public.enforce_license()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if coalesce(auth.role(), '') = 'authenticated'
+    and not public.has_active_license(auth.uid())
+    and not public.is_platform_admin() then
+    raise exception 'Tu licencia no está activa. Comunícate con soporte para renovarla.'
+      using errcode = '42501';
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists team_members_require_license on public.team_members;
+create trigger team_members_require_license
+  before insert or update or delete on public.team_members
+  for each row execute function public.enforce_license();
+
+drop policy if exists "Business assets: license required to upload" on storage.objects;
+create policy "Business assets: license required to upload"
+  on storage.objects as restrictive for insert to authenticated
+  with check (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())) or public.is_platform_admin());
+
+drop policy if exists "Business assets: license required to update" on storage.objects;
+create policy "Business assets: license required to update"
+  on storage.objects as restrictive for update to authenticated
+  using (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())) or public.is_platform_admin());
+
+drop policy if exists "Business assets: license required to delete" on storage.objects;
+create policy "Business assets: license required to delete"
+  on storage.objects as restrictive for delete to authenticated
+  using (bucket_id <> 'business-assets' or public.has_active_license((select auth.uid())) or public.is_platform_admin());
+
+-- Registro: cada cambio que un administrador hace en una tienda ajena.
+create table if not exists public.admin_audit_log (
+  id bigserial primary key,
+  admin_id uuid not null,
+  business_id uuid,
+  table_name text not null,
+  action text not null,
+  row_id text,
+  created_at timestamptz default now()
+);
+create index if not exists idx_admin_audit_business on public.admin_audit_log(business_id, created_at desc);
+alter table public.admin_audit_log enable row level security;
+revoke all on public.admin_audit_log from anon, authenticated;
+
+create or replace function public.log_admin_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  rec record := case when tg_op = 'DELETE' then old else new end;
+  biz uuid;
+  owner uuid;
+begin
+  if coalesce(auth.role(), '') <> 'authenticated' or not public.is_platform_admin() then
+    return rec;
+  end if;
+  if tg_table_name = 'businesses' then
+    biz := rec.id;
+    owner := rec.user_id;
+  else
+    biz := rec.business_id;
+    select user_id into owner from public.businesses where id = biz;
+  end if;
+  if owner is distinct from auth.uid() then
+    insert into public.admin_audit_log (admin_id, business_id, table_name, action, row_id)
+    values (auth.uid(), biz, tg_table_name, lower(tg_op), rec.id::text);
+  end if;
+  return rec;
+end;
+$;
+
+do $
+declare
+  t text;
+begin
+  foreach t in array array['businesses', 'product_categories', 'products', 'social_links', 'reviews', 'team_members'] loop
+    execute format('drop trigger if exists %I on public.%I', t || '_log_admin', t);
+    execute format(
+      'create trigger %I after insert or update or delete on public.%I for each row execute function public.log_admin_change()',
+      t || '_log_admin', t
+    );
+  end loop;
+end;
+$;
+
+revoke execute on function public.log_admin_change() from public, anon, authenticated;
+
 -- Funciones internas que la web no llama: fuera de la API pública.
 revoke execute on function public.increment_business_stat(uuid, text) from public, anon, authenticated;
 revoke execute on function public.count_ai_generations_this_month(uuid) from public, anon, authenticated;

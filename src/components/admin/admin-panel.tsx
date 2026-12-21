@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { Ban, CalendarDays, ExternalLink, Loader2, Plus, Search } from "lucide-react"
-import { extendLicense, restoreLicense, setLicenseDate, suspendLicense, type ActionResult } from "@/app/admin/actions"
+import { Ban, CalendarDays, ExternalLink, Headset, Loader2, Plus, Search } from "lucide-react"
+import { extendLicense, restoreLicense, setLicenseDate, startSupport, suspendLicense, type ActionResult } from "@/app/admin/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatDate, getLicenseStatus, isLicenseActive, STATUS_LABEL, STATUS_STYLE, type LicenseStatus } from "@/lib/license"
@@ -14,6 +14,7 @@ export interface AdminUser {
   id: string
   email: string
   name: string
+  businessId: string | null
   businessName: string | null
   slug: string | null
   phone: string | null
@@ -171,6 +172,22 @@ function UserRow({ user, status }: { user: AdminUser; status: LicenseStatus }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {isPending && <Loader2 className="size-4 animate-spin text-primary" aria-label="Guardando" />}
+          {user.businessId && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isPending}
+              onClick={() =>
+                startTransition(async () => {
+                  const result = await startSupport(user.businessId!)
+                  if (result && !result.ok) toast.error(result.error)
+                })
+              }
+            >
+              <Headset className="size-4" />
+              Administrar tienda
+            </Button>
+          )}
           <Button size="sm" disabled={isPending} onClick={() => run(() => extendLicense(user.id, "monthly"), "+1 mes")}>
             <Plus className="size-4" />1 mes
           </Button>

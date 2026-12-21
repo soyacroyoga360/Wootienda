@@ -27,6 +27,7 @@ import {
   Share2,
   Star,
 } from "lucide-react"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const businessSchema = z.object({
   name: z.string().min(2, "Mínimo 2 caracteres").max(100),
@@ -53,6 +54,8 @@ type BusinessFormData = z.infer<typeof businessSchema>
 export function BusinessForm() {
   const [isLoading, setIsLoading] = useState(false)
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const { requireLicense } = useLicense()
 
   const {
@@ -101,7 +104,7 @@ export function BusinessForm() {
         const { data: business } = await supabase
           .from("businesses")
           .select("*")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
 
         if (business) {
@@ -141,7 +144,7 @@ export function BusinessForm() {
       }
     }
     loadBusinessData()
-  }, [supabase, reset])
+  }, [supabase, reset, ownerId])
 
   async function onSubmit(data: BusinessFormData) {
     if (!requireLicense()) return
@@ -154,7 +157,7 @@ export function BusinessForm() {
       let { data: business } = await supabase
         .from("businesses")
         .select("id")
-        .eq("user_id", user.id)
+        .eq("user_id", ownerId ?? user.id)
         .maybeSingle()
 
       if (!business) {
@@ -162,7 +165,7 @@ export function BusinessForm() {
         const { data: newBusiness, error: insertError } = await supabase
           .from("businesses")
           .insert({
-            user_id: user.id,
+            user_id: ownerId ?? user.id,
             slug: generatedSlug,
             business_name: data.name,
             description: data.description,

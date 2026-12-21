@@ -21,6 +21,7 @@ import {
   Globe,
   Loader2,
 } from "lucide-react"
+import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const RESERVED_SLUGS = [
   "dashboard",
@@ -44,6 +45,8 @@ const RESERVED_SLUGS = [
 
 export default function SettingsPage() {
   const supabase = createClient()
+  // En modo soporte, el dueño es el cliente que atiende el administrador.
+  const { ownerId } = useDashboardScope()
   const [isLoading, setIsLoading] = useState(true)
   const [isSavingProfile, setIsSavingProfile] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
@@ -76,7 +79,7 @@ export default function SettingsPage() {
           const { data: business } = await supabase
             .from("businesses")
             .select("*")
-            .eq("user_id", user.id)
+            .eq("user_id", ownerId ?? user.id)
             .maybeSingle()
 
           if (business) {
@@ -92,7 +95,7 @@ export default function SettingsPage() {
       }
     }
     loadSettings()
-  }, [supabase])
+  }, [supabase, ownerId])
 
   // Profile Save Action
   const handleSaveProfile = async () => {

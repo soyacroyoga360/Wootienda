@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { getDashboardScope } from "@/lib/dashboard-scope"
 import { formatDate, getLicenseStatus, STATUS_LABEL, STATUS_STYLE } from "@/lib/license"
 import {
   Store,
@@ -21,15 +22,18 @@ export default async function DashboardPage() {
   let expiresAt: string | null = null
 
   try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const scope = await getDashboardScope()
+    const { user, ownerId } = scope
+    // En modo soporte las estadísticas y la licencia del cliente se leen con el
+    // service role: getDashboardScope ya comprobó que quien mira es administrador.
+    const supabase = scope.support ? createAdminClient() : scope.supabase
 
-    if (user) {
+    if (user && ownerId) {
       // 1. Fetch business details
       const { data: dbBusiness } = await supabase
         .from("businesses")
         .select("*")
-        .eq("user_id", user.id)
+        .eq("user_id", ownerId)
         .maybeSingle()
 
       if (dbBusiness) {
@@ -37,7 +41,7 @@ export default async function DashboardPage() {
         const { data: license } = await supabase
           .from("licenses")
           .select("expires_at")
-          .eq("user_id", user.id)
+          .eq("user_id", ownerId)
           .maybeSingle()
         expiresAt = license?.expires_at ?? null
 

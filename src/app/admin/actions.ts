@@ -2,10 +2,13 @@
 
 import { addMonths } from "date-fns"
 import { revalidatePath } from "next/cache"
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
 import { z } from "zod"
 import { getAdminUser } from "@/lib/admin"
 import { createAdminClient } from "@/lib/supabase/admin"
 import type { BillingCycle } from "@/lib/pricing"
+import { SUPPORT_COOKIE } from "@/lib/dashboard-scope"
 
 export interface LicenseSnapshot {
   expiresAt: string | null
@@ -92,4 +95,29 @@ export async function restoreLicense(userId: string, snapshot: LicenseSnapshot) 
   if (!valid.success) return { ok: false as const, error: "No se pudo deshacer" }
 
   return updateLicense(userId, () => valid.data)
+}
+
+/** Abre el panel de un cliente en modo soporte, sin usar su contraseña. */
+export async function startSupport(businessId: string) {
+  const admin = await getAdminUser()
+  if (!admin) return { ok: false as const, error: "No tienes permiso para hacer esto" }
+  if (!userIdSchema.safeParse(businessId).success) return { ok: false as const, error: "Tienda no válida" }
+
+  const { data } = await createAdminClient().from("businesses").select("id").eq("id", businessId).maybeSingle()
+  if (!data) return { ok: false as const, error: "Esa tienda no existe" }
+
+  ;(await cookies()).set(SUPPORT_COOKIE, businessId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 8,
+  })
+  redirect("/dashboard")
+}
+
+/** Vuelve al propio panel. */
+export async function stopSupport() {
+  ;(await cookies()).delete(SUPPORT_COOKIE)
+  redirect("/admin")
 }
