@@ -50,11 +50,20 @@ const DISPLAY_FONT = { fontFamily: "var(--font-display), Georgia, serif" }
 const isOnSale = (p: Product) => p.price > 0 && (p.compare_at_price ?? 0) > p.price
 
 /** Sin precio se invita a preguntarlo; las galerías no muestran ninguno. */
-function Price({ product, tokens, className }: { product: Product; tokens: Tokens; className: string }) {
+function Price({ product, tokens, className, accent, stacked }: {
+  product: Product
+  tokens: Tokens
+  className: string
+  /** Color del precio; en las fichas va el del negocio. */
+  accent?: string
+  /** El precio de antes arriba y el actual debajo, centrados. */
+  stacked?: boolean
+}) {
   if (product.price > 0) {
+    const layout = stacked ? "flex flex-col-reverse items-center" : "flex flex-wrap items-baseline gap-x-2"
     return (
-      <span className={`flex flex-wrap items-baseline gap-x-2 ${className}`}>
-        <span className="font-bold">${product.price.toLocaleString()}</span>
+      <span className={`${layout} ${className}`}>
+        <span className="font-bold" style={accent ? { color: accent } : undefined}>${product.price.toLocaleString()}</span>
         {isOnSale(product) && (
           <s className="text-[.85em]" style={{ color: tokens.muted }}>
             <span className="sr-only">Antes </span>${product.compare_at_price!.toLocaleString()}
@@ -232,6 +241,8 @@ export function ProductCatalog({
       items: c.items.filter((p) => !query || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(query)),
     }))
     .filter((c) => c.items.length > 0)
+  const services = sections.filter((c) => !c.showcase).flatMap((c) => c.items)
+  const galleries = sections.filter((c) => c.showcase)
 
   const inputStyle: React.CSSProperties = {
     width: "100%",
@@ -306,7 +317,8 @@ export function ProductCatalog({
       {/* Tocar la categoría activa vuelve a mostrar todo */}
       {categories.length > 1 && (
         <div className="-mx-4 md:mx-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex w-max mx-auto gap-3 md:gap-8 px-4 py-2">
+          {/* En celular caben tres y un pedazo de la cuarta, para que se note que hay más */}
+          <div className="flex w-max mx-auto md:gap-6 px-2 md:px-4 py-2">
             {categories.map((c) => {
               const active = selectedCategory === c.name
               return (
@@ -315,11 +327,11 @@ export function ProductCatalog({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedCategory(active ? null : c.name)}
-                  className="w-[88px] md:w-28 flex flex-col items-center gap-2.5 cursor-pointer transition-opacity"
+                  className="w-[calc((100vw-1rem)/3.2)] md:w-36 px-0.5 md:px-0 flex flex-col items-center gap-2.5 cursor-pointer transition-opacity"
                   style={{ opacity: selectedCategory && !active ? 0.55 : 1 }}
                 >
                   <span
-                    className="size-20 md:size-24 rounded-full overflow-hidden block"
+                    className="w-[88%] max-w-24 aspect-square md:size-24 rounded-full overflow-hidden block"
                     style={{ boxShadow: active ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
                   >
                     {c.vector ? (
@@ -330,7 +342,7 @@ export function ProductCatalog({
                       <Photo src={c.image} alt="" tokens={tokens} />
                     )}
                   </span>
-                  <span className="text-[13px] md:text-sm font-semibold leading-tight text-center text-balance">{c.name}</span>
+                  <span title={c.name} className="w-full text-xs md:text-sm font-semibold leading-tight tracking-tight text-center truncate">{c.name}</span>
                 </button>
               )
             })}
@@ -338,56 +350,56 @@ export function ProductCatalog({
         </div>
       )}
 
-      {sections.map((section) => (
-        <section key={section.name} className="mt-10 md:mt-14">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 className="text-[32px] md:text-4xl leading-tight" style={DISPLAY_FONT}>{section.name}</h2>
-            {selectedCategory && (
-              <button
-                type="button"
-                onClick={() => setSelectedCategory(null)}
-                className="min-h-11 shrink-0 text-sm font-semibold underline underline-offset-4 cursor-pointer"
-              >
-                Ver todo
-              </button>
-            )}
-          </div>
-
-          {section.showcase ? (
-            <div className="mt-4 grid grid-cols-3 md:grid-cols-5 gap-1.5 md:gap-3">
-              {section.items.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-label={p.name}
-                  onClick={() => setDetail(p)}
-                  className="aspect-square rounded-lg md:rounded-xl overflow-hidden cursor-pointer group"
-                >
-                  <Photo src={p.image_url} alt="" tokens={tokens} className="transition-transform duration-500 group-hover:scale-105" />
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3.5 gap-y-7 md:gap-x-5">
-              {section.items.map((p) => (
-                <button key={p.id} type="button" onClick={() => setDetail(p)} className="text-left flex flex-col cursor-pointer group">
-                  <span className="relative block w-full aspect-square rounded-2xl overflow-hidden">
-                    <Photo src={p.image_url} alt="" tokens={tokens} className="transition-transform duration-500 group-hover:scale-105" />
-                    {isOnSale(p) && (
-                      <span
-                        className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-xs font-bold"
-                        style={{ background: primaryColor, color: onPrimary }}
-                      >
-                        Oferta
-                      </span>
-                    )}
+      {/* Sin categoría elegida se ven todos los servicios juntos; al tocar una, solo los suyos. */}
+      {services.length > 0 && (
+        <div className="mt-8 md:mt-12 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+          {services.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setDetail(p)}
+              className="flex flex-col rounded-2xl overflow-hidden text-center cursor-pointer group transition-[transform,box-shadow] duration-300 hover:-translate-y-1 shadow-[0_6px_18px_rgba(0,0,0,.08)] hover:shadow-[0_12px_28px_rgba(0,0,0,.14)]"
+              style={{ background: tokens.fade, border: `1px solid ${tokens.border}` }}
+            >
+              <span className="relative block w-full aspect-square overflow-hidden">
+                <Photo src={p.image_url} alt="" tokens={tokens} className="transition-transform duration-500 group-hover:scale-105" />
+                {isOnSale(p) && (
+                  <span
+                    className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                    style={{ background: primaryColor, color: onPrimary }}
+                  >
+                    Oferta
                   </span>
-                  <span className="mt-3 mb-1 text-[15px] md:text-base font-semibold leading-snug line-clamp-3">{p.name}</span>
-                  <Price product={p} tokens={tokens} className="text-[15px] md:text-base" />
-                </button>
-              ))}
-            </div>
-          )}
+                )}
+              </span>
+              <span className="flex flex-1 flex-col items-center px-3 pt-3 pb-4 md:px-4">
+                <span className="text-xs md:text-[13px] truncate max-w-full" style={{ color: tokens.muted }}>{p.category}</span>
+                {/* Siempre dos renglones, para que los precios queden alineados */}
+                <span className="mt-1 mb-2 text-[15px] md:text-base font-semibold leading-snug line-clamp-2 min-h-[2lh]">{p.name}</span>
+                <Price product={p} tokens={tokens} accent={primaryColor} stacked className="mt-auto text-base md:text-lg" />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Las galerías de trabajos (Clientes felices) cierran la página con su nombre. */}
+      {galleries.map((section) => (
+        <section key={section.name} className="mt-12 md:mt-16">
+          <h2 className="text-[32px] md:text-4xl leading-tight" style={DISPLAY_FONT}>{section.name}</h2>
+          <div className="mt-4 grid grid-cols-3 md:grid-cols-5 gap-1.5 md:gap-3">
+            {section.items.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                aria-label={p.name}
+                onClick={() => setDetail(p)}
+                className="aspect-square rounded-lg md:rounded-xl overflow-hidden cursor-pointer group"
+              >
+                <Photo src={p.image_url} alt="" tokens={tokens} className="transition-transform duration-500 group-hover:scale-105" />
+              </button>
+            ))}
+          </div>
         </section>
       ))}
 
