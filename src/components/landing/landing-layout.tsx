@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Image from "next/image"
 import { ProductCatalog, type Product } from "./product-catalog"
 import type { ReviewData, GoogleRatingData } from "./reviews-section"
@@ -14,6 +14,9 @@ import {
   MessageCircle,
   Star,
   Search,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from "lucide-react"
 
 // lucide-react no longer ships brand/social logos — inlined as plain SVGs.
@@ -80,6 +83,8 @@ export interface BusinessDetails {
   googleRating: GoogleRatingData | null
   /** Personas de la sección Nosotros, en el orden del panel. */
   team?: TeamMember[]
+  /** Galería de la sección Nosotros. */
+  aboutPhotos?: string[]
 }
 
 export interface TeamMember {
@@ -574,6 +579,7 @@ function AboutSection({ business, T, whatsappUrl }: { business: BusinessDetails;
   const team = business.team ?? []
   const accent = business.primary_color
   const lead = team.length === 1 ? team[0] : null
+  const photos = business.aboutPhotos ?? []
   const about = business.description || (team.length === 0 ? `Bienvenido a ${business.name}.` : "")
 
   return (
@@ -621,6 +627,8 @@ function AboutSection({ business, T, whatsappUrl }: { business: BusinessDetails;
         </section>
       )}
 
+      {photos.length > 0 && <Gallery photos={photos} name={business.name} T={T} accent={accent} />}
+
       {about && (
         <section className="rounded-[28px] px-6 py-12 md:px-16 md:py-16 text-center" style={{ background: T.surface }}>
           <Eyebrow T={T} accent={accent} center>Sobre nosotros</Eyebrow>
@@ -656,6 +664,133 @@ function AboutSection({ business, T, whatsappUrl }: { business: BusinessDetails;
         </div>
       </section>
     </div>
+  )
+}
+
+/** Carrusel deslizable de fotos; al tocar una se abre en grande. */
+function Gallery({ photos, name, T, accent }: { photos: string[]; name: string; T: ThemeTokens; accent: string }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (open === null) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(null)
+      if (e.key === "ArrowRight") setOpen((i) => (i === null ? i : (i + 1) % photos.length))
+      if (e.key === "ArrowLeft") setOpen((i) => (i === null ? i : (i - 1 + photos.length) % photos.length))
+    }
+    document.addEventListener("keydown", onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      document.body.style.overflow = overflow
+    }
+  }, [open, photos.length])
+
+  const scroll = (dir: -1 | 1) => {
+    const el = track.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" })
+  }
+
+  const arrow = "size-11 rounded-full flex items-center justify-center cursor-pointer transition-transform hover:-translate-y-0.5"
+
+  return (
+    <section>
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <Eyebrow T={T} accent={accent}>Galería</Eyebrow>
+          <h2 className="mt-4 text-[36px] md:text-5xl leading-tight text-balance" style={DISPLAY_FONT}>
+            Conoce nuestro espacio
+          </h2>
+        </div>
+        {photos.length > 1 && (
+          <div className="hidden md:flex gap-2 shrink-0">
+            <button type="button" aria-label="Fotos anteriores" onClick={() => scroll(-1)} className={arrow} style={{ border: `1px solid ${T.border}` }}>
+              <ChevronLeft className="size-5" />
+            </button>
+            <button type="button" aria-label="Fotos siguientes" onClick={() => scroll(1)} className={arrow} style={{ border: `1px solid ${T.border}` }}>
+              <ChevronRight className="size-5" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div
+        ref={track}
+        className="mt-8 -mx-4 px-4 md:mx-0 md:px-0 flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-px-4 md:scroll-px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {photos.map((src, i) => (
+          <button
+            key={src}
+            type="button"
+            onClick={() => setOpen(i)}
+            aria-label={`Ver foto ${i + 1} de ${photos.length}`}
+            className="group relative shrink-0 snap-start w-[78%] sm:w-[45%] md:w-[calc((100%-2rem)/3)] aspect-square rounded-3xl overflow-hidden cursor-zoom-in"
+            style={{ background: T.surface }}
+          >
+            <Image
+              src={src}
+              alt={`${name}, foto ${i + 1}`}
+              fill
+              sizes="(min-width: 768px) 33vw, (min-width: 640px) 45vw, 78vw"
+              className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            />
+          </button>
+        ))}
+      </div>
+
+      {open !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Foto ${open + 1} de ${photos.length}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+          onClick={() => setOpen(null)}
+        >
+          <div className="relative w-full max-w-3xl aspect-square" onClick={(e) => e.stopPropagation()}>
+            <Image src={photos[open]} alt={`${name}, foto ${open + 1}`} fill sizes="(min-width: 768px) 768px, 100vw" className="object-contain" />
+          </div>
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={() => setOpen(null)}
+            className="absolute top-4 right-4 size-11 rounded-full flex items-center justify-center bg-white/10 text-white cursor-pointer hover:bg-white/20"
+          >
+            <X className="size-5" />
+          </button>
+          {photos.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Foto anterior"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpen((open - 1 + photos.length) % photos.length)
+                }}
+                className="absolute left-3 md:left-6 top-1/2 -translate-y-1/2 size-11 rounded-full flex items-center justify-center bg-white/10 text-white cursor-pointer hover:bg-white/20"
+              >
+                <ChevronLeft className="size-6" />
+              </button>
+              <button
+                type="button"
+                aria-label="Foto siguiente"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpen((open + 1) % photos.length)
+                }}
+                className="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 size-11 rounded-full flex items-center justify-center bg-white/10 text-white cursor-pointer hover:bg-white/20"
+              >
+                <ChevronRight className="size-6" />
+              </button>
+              <p className="absolute bottom-5 inset-x-0 text-center text-sm text-white/70">
+                {open + 1} / {photos.length}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 

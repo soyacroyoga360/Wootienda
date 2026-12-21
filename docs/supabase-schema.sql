@@ -153,6 +153,9 @@ alter table public.businesses add column if not exists typography varchar(50) de
 -- Vacía = la sugerida para su rubro.
 alter table public.businesses add column if not exists template varchar(50);
 
+-- Fotos de la galería de la sección Nosotros, en orden.
+alter table public.businesses add column if not exists about_photos text[] default '{}';
+
 -- Equipo: las personas que aparecen en la sección "Nosotros" de la tienda.
 create table if not exists public.team_members (
   id uuid primary key default uuid_generate_v4(),

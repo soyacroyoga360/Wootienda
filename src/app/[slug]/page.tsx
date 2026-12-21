@@ -240,6 +240,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
         reviews: dbReviews || [],
         googleRating,
         team: dbTeam ?? [],
+        aboutPhotos: dbBusiness.about_photos ?? [],
       }
     }
   } catch (err) {

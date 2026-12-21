@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
-import { ArrowDown, ArrowUp, Loader2, Plus, Trash2, UploadCloud, UserRound, Users } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, Loader2, Plus, Trash2, UploadCloud, UserRound, Users, X } from "lucide-react"
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
@@ -34,6 +34,8 @@ export default function TeamPage() {
   const [businessId, setBusinessId] = useState<string | null>(null)
   const [rows, setRows] = useState<MemberRow[]>([])
   const [savedIds, setSavedIds] = useState<string[]>([])
+  const [photos, setPhotos] = useState<string[]>([])
+  const [uploadingPhotos, setUploadingPhotos] = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -44,11 +46,12 @@ export default function TeamPage() {
 
         const { data: business } = await supabase
           .from("businesses")
-          .select("id")
+          .select("id, about_photos")
           .eq("user_id", user.id)
           .maybeSingle()
         if (!business) return
         setBusinessId(business.id)
+        setPhotos(business.about_photos ?? [])
 
         const { data: members, error } = await supabase
           .from("team_members")
@@ -116,6 +119,42 @@ export default function TeamPage() {
     }
   }
 
+  const handlePhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ""
+    if (!files.length || !requireLicense()) return
+    if (!userId) return toast.error("No se encontró tu sesión, recarga la página")
+    const valid = files.filter((f) => f.type.startsWith("image/") && f.size <= MAX_UPLOAD_BYTES)
+    if (valid.length < files.length) toast.error("Algunas fotos no son imágenes o superan 2MB y se omitieron.")
+
+    setUploadingPhotos(true)
+    try {
+      for (const file of valid) {
+        const ext = file.name.split(".").pop()?.toLowerCase() || "jpg"
+        const path = `${userId}/gallery/${crypto.randomUUID()}.${ext}`
+        const { error } = await supabase.storage
+          .from("business-assets")
+          .upload(path, file, { contentType: file.type, upsert: false })
+        if (error) throw error
+        const { data: { publicUrl } } = supabase.storage.from("business-assets").getPublicUrl(path)
+        setPhotos((p) => [...p, publicUrl])
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Error al subir las fotos")
+    } finally {
+      setUploadingPhotos(false)
+    }
+  }
+
+  const movePhoto = (i: number, dir: -1 | 1) =>
+    setPhotos((p) => {
+      const j = i + dir
+      if (j < 0 || j >= p.length) return p
+      const next = [...p]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return next
+    })
+
   const handleSave = async () => {
     if (!requireLicense() || !businessId) return
     const cleaned = rows.map((r) => ({ ...r, name: r.name.trim(), role: r.role.trim(), bio: r.bio.trim() }))
@@ -145,6 +184,9 @@ export default function TeamPage() {
         if (error) throw error
       }
 
+      const { error: photosError } = await supabase.from("businesses").update({ about_photos: photos }).eq("id", businessId)
+      if (photosError) throw photosError
+
       setSavedIds(ids)
       setRows(cleaned)
       toast.success("Equipo guardado. ¡Revisa tu página!")
@@ -168,7 +210,7 @@ export default function TeamPage() {
             Las personas que aparecen en la sección Nosotros de tu página. Si es una sola, se muestra como “Quién soy”.
           </p>
         </div>
-        <Button onClick={handleSave} disabled={isSaving || isLoading} className="rounded-xl">
+        <Button onClick={handleSave} disabled={isSaving || isLoading || uploadingPhotos} className="rounded-xl">
           {isSaving && <Loader2 className="size-4 animate-spin" />}
           Guardar cambios
         </Button>
@@ -182,7 +224,7 @@ export default function TeamPage() {
         <div className="flex flex-col gap-4">
           {rows.length === 0 && (
             <div className="bg-card rounded-2xl border border-border/50 p-8 text-center text-muted-foreground">
-              Aún no has agregado a nadie. Sin equipo, Nosotros muestra solo la descripción de tu negocio.
+              Aún no has agregado a nadie. Sin equipo, Nosotros muestra la galería y la descripción de tu negocio.
             </div>
           )}
 
@@ -269,6 +311,40 @@ export default function TeamPage() {
             <Plus className="size-4" />
             Agregar persona
           </Button>
+
+          <section className="mt-6 bg-card rounded-2xl border border-border/50 p-4 md:p-6">
+            <h2 className="text-lg font-semibold">Fotos de Nosotros</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Tu espacio, tu equipo trabajando, tus pacientes o clientes. Se muestran como galería en la sección Nosotros.
+            </p>
+            <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {photos.map((src, i) => (
+                <div key={src} className="relative aspect-square rounded-xl overflow-hidden bg-secondary">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={`Foto ${i + 1}`} className="size-full object-cover" />
+                  <div className="absolute inset-x-1.5 bottom-1.5 flex justify-between gap-1">
+                    <span className="flex gap-1">
+                      <button type="button" aria-label="Mover antes" disabled={i === 0} onClick={() => movePhoto(i, -1)} className="size-9 rounded-lg bg-white/90 text-black flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-default">
+                        <ArrowLeft className="size-4" />
+                      </button>
+                      <button type="button" aria-label="Mover después" disabled={i === photos.length - 1} onClick={() => movePhoto(i, 1)} className="size-9 rounded-lg bg-white/90 text-black flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-default">
+                        <ArrowRight className="size-4" />
+                      </button>
+                    </span>
+                    <button type="button" aria-label="Quitar foto" onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))} className="size-9 rounded-lg bg-white/90 text-black flex items-center justify-center cursor-pointer">
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <label className="aspect-square rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-2 text-sm font-semibold text-muted-foreground cursor-pointer hover:border-primary/40">
+                {uploadingPhotos ? <Loader2 className="size-6 animate-spin" /> : <ImagePlus className="size-6" />}
+                {uploadingPhotos ? "Subiendo..." : "Agregar fotos"}
+                <span className="text-xs font-normal">Cuadradas, máx. 2MB</span>
+                <input type="file" accept="image/*" multiple className="sr-only" onChange={handlePhotos} disabled={uploadingPhotos} />
+              </label>
+            </div>
+          </section>
         </div>
       )}
     </>
