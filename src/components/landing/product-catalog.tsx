@@ -133,18 +133,24 @@ function Sheet({ label, onClose, tokens, children }: {
   )
 }
 
-function ProductDetail({ product, tokens, primaryColor, onPrimary, ctaLabel, onRequest }: {
+/** Verde de WhatsApp, un poco más oscuro para que el texto blanco se lea bien. */
+const WHATSAPP_GREEN = "#1f9e8c"
+
+function ProductDetail({ product, tokens, primaryColor, onPrimary, ctaLabel, whatsappHref, onRequest }: {
   product: Product
   tokens: Tokens
   primaryColor: string
   onPrimary: string
   ctaLabel: string
+  /** Con WhatsApp el botón abre el chat con el mensaje listo; sin él, pide los datos. */
+  whatsappHref?: string
   onRequest: () => void
 }) {
   const photos = Array.from(new Set([product.image_url, ...(product.images ?? [])].filter(Boolean)))
   const [photo, setPhoto] = useState(photos[0] ?? "")
   // Los textos importados traen saltos de Windows y renglones vacíos de más.
   const description = product.description.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim()
+  const ctaClass = "w-full h-[52px] rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
 
   return (
     <>
@@ -152,40 +158,44 @@ function ProductDetail({ product, tokens, primaryColor, onPrimary, ctaLabel, onR
         <Photo src={photo} alt={product.name} tokens={tokens} />
       </div>
       {photos.length > 1 && (
-        <div className="flex gap-2 px-5 sm:px-7 pt-4 overflow-x-auto">
-          {photos.map((src, i) => (
-            <button
-              key={src}
-              type="button"
-              onClick={() => setPhoto(src)}
-              aria-label={`Ver foto ${i + 1}`}
-              aria-pressed={src === photo}
-              className="size-16 shrink-0 rounded-xl overflow-hidden cursor-pointer"
-              style={{ border: `2px solid ${src === photo ? primaryColor : "transparent"}` }}
-            >
-              <Photo src={src} alt="" tokens={tokens} />
-            </button>
-          ))}
+        <div className="px-5 sm:px-7 pt-4 overflow-x-auto">
+          <div className="flex w-max mx-auto gap-2">
+            {photos.map((src, i) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => setPhoto(src)}
+                aria-label={`Ver foto ${i + 1}`}
+                aria-pressed={src === photo}
+                className="size-16 shrink-0 rounded-xl overflow-hidden cursor-pointer"
+                style={{ border: `2px solid ${src === photo ? primaryColor : "transparent"}` }}
+              >
+                <Photo src={src} alt="" tokens={tokens} />
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      <div className="p-5 sm:p-7">
+      <div className="p-5 sm:p-7 text-center">
         <p className="text-sm" style={{ color: tokens.muted }}>{product.category}</p>
         <h3 className="mt-1 mb-2 text-[28px] leading-tight text-balance" style={DISPLAY_FONT}>{product.name}</h3>
-        <Price product={product} tokens={tokens} className="text-xl" />
+        <Price product={product} tokens={tokens} accent={primaryColor} className="justify-center text-xl" />
         {description && (
-          <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line" style={{ color: tokens.muted }}>{description}</p>
+          <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line text-pretty" style={{ color: tokens.muted }}>{description}</p>
         )}
       </div>
       <div className="sticky bottom-0 px-5 sm:px-7 pb-5 pt-3" style={{ background: tokens.fade }}>
-        <button
-          type="button"
-          onClick={onRequest}
-          className="w-full h-[52px] rounded-xl text-[15px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
-          style={{ background: primaryColor, color: onPrimary }}
-        >
-          <MessageCircle className="size-[18px]" />
-          {ctaLabel}
-        </button>
+        {whatsappHref ? (
+          <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={ctaClass} style={{ background: WHATSAPP_GREEN, color: "#ffffff" }}>
+            <MessageCircle className="size-[18px]" />
+            {ctaLabel}
+          </a>
+        ) : (
+          <button type="button" onClick={onRequest} className={ctaClass} style={{ background: primaryColor, color: onPrimary }}>
+            <MessageCircle className="size-[18px]" />
+            {ctaLabel}
+          </button>
+        )}
       </div>
     </>
   )
@@ -416,7 +426,12 @@ export function ProductCatalog({
             tokens={tokens}
             primaryColor={primaryColor}
             onPrimary={onPrimary}
-            ctaLabel={isFood ? "Pedir" : "Consultar"}
+            ctaLabel={whatsapp ? `Contactar a ${businessName}` : isFood ? "Pedir" : "Consultar"}
+            whatsappHref={
+              whatsapp
+                ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hola! Me interesa este servicio: ${detail.name}. Muchas gracias!`)}`
+                : undefined
+            }
             onRequest={() => {
               setRequested(detail)
               setDetail(null)
