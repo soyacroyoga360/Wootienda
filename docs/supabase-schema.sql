@@ -153,6 +153,42 @@ alter table public.businesses add column if not exists typography varchar(50) de
 -- Vacía = la sugerida para su rubro.
 alter table public.businesses add column if not exists template varchar(50);
 
+-- Equipo: las personas que aparecen en la sección "Nosotros" de la tienda.
+create table if not exists public.team_members (
+  id uuid primary key default uuid_generate_v4(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  name varchar(120) not null,
+  role varchar(120),
+  bio text,
+  photo_url text,
+  display_order integer default 0,
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_team_members_business on public.team_members(business_id, display_order);
+
+alter table public.team_members enable row level security;
+
+drop policy if exists "Team members: public read active business" on public.team_members;
+create policy "Team members: public read active business"
+  on public.team_members for select
+  using (exists (
+    select 1 from public.businesses b
+    where b.id = business_id and b.is_active = true
+  ));
+
+drop policy if exists "Team members: owner full access" on public.team_members;
+create policy "Team members: owner full access"
+  on public.team_members for all
+  using (exists (
+    select 1 from public.businesses b
+    where b.id = business_id and b.user_id = (select auth.uid())
+  ))
+  with check (exists (
+    select 1 from public.businesses b
+    where b.id = business_id and b.user_id = (select auth.uid())
+  ));
+
 -- Reviews left directly by visitors on the public landing page
 create table if not exists public.reviews (
   id uuid primary key default uuid_generate_v4(),

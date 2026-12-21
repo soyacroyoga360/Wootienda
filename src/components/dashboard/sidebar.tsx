@@ -12,6 +12,7 @@ import {
   Store,
   Package,
   Shapes,
+  Users,
   Palette,
   MessageSquareText,
   BookOpenText,
@@ -44,6 +45,11 @@ const navItems = [
     label: "Categorías",
     href: "/dashboard/categories",
     icon: Shapes,
+  },
+  {
+    label: "Equipo",
+    href: "/dashboard/team",
+    icon: Users,
   },
   {
     label: "Apariencia",

@@ -78,6 +78,16 @@ export interface BusinessDetails {
   categoryOrder?: string[]
   reviews: ReviewData[]
   googleRating: GoogleRatingData | null
+  /** Personas de la sección Nosotros, en el orden del panel. */
+  team?: TeamMember[]
+}
+
+export interface TeamMember {
+  id: string
+  name: string
+  role: string | null
+  bio: string | null
+  photo_url: string | null
 }
 
 interface LandingLayoutProps {
@@ -174,9 +184,15 @@ function socialHref(value: string, base: string) {
   return value.startsWith("http") ? value : `${base}${value.replace("@", "")}`
 }
 
-type View = "portal" | "catalog" | "info"
+type View = "portal" | "catalog" | "about" | "contact"
 
-const VIEW_BY_HASH: Record<string, View> = { "#servicios": "catalog", "#informacion": "info" }
+// #informacion queda por los enlaces que ya se compartieron.
+const VIEW_BY_HASH: Record<string, View> = {
+  "#servicios": "catalog",
+  "#nosotros": "about",
+  "#contacto": "contact",
+  "#informacion": "contact",
+}
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange)
@@ -285,14 +301,14 @@ export function LandingLayout({ business }: LandingLayoutProps) {
     </a>
   )
 
+  const socials = [
+    { label: "Facebook", href: socialHref(business.socials?.facebook, "https://facebook.com/"), Icon: IconFacebook },
+    { label: "Instagram", href: socialHref(business.socials?.instagram, "https://instagram.com/"), Icon: IconInstagram },
+    { label: "YouTube", href: socialHref(business.socials?.youtube ?? "", "https://youtube.com/"), Icon: IconYoutube },
+  ].filter((s) => s.href)
+
   /* ---------------------------------------------------------------- PORTAL */
   if (view === "portal") {
-    const socials = [
-      { label: "Facebook", href: socialHref(business.socials?.facebook, "https://facebook.com/"), Icon: IconFacebook },
-      { label: "Instagram", href: socialHref(business.socials?.instagram, "https://instagram.com/"), Icon: IconInstagram },
-      { label: "YouTube", href: socialHref(business.socials?.youtube ?? "", "https://youtube.com/"), Icon: IconYoutube },
-    ].filter((s) => s.href)
-
     // Efecto del sitio anterior: al pasar el mouse el botón sube 8px (0.3s) y se
     // rellena de blanco con el borde blanco; los colores cambian al instante.
     // La sombra evita que se pierda sobre el fondo blanco en escritorio.
@@ -332,15 +348,12 @@ export function LandingLayout({ business }: LandingLayoutProps) {
               <a href="#servicios" className={buttonClass} style={outlineStyle}>
                 {mainTabLabel}
               </a>
-              <a href="#informacion" className={buttonClass} style={outlineStyle}>
-                Información
+              <a href="#nosotros" className={buttonClass} style={outlineStyle}>
+                Nosotros
               </a>
-              {whatsappUrl && (
-                <a href={whatsappUrl} target="_blank" rel="noreferrer" className={buttonClass} style={outlineStyle}>
-                  <MessageCircle className="size-[18px]" />
-                  WhatsApp
-                </a>
-              )}
+              <a href="#contacto" className={buttonClass} style={outlineStyle}>
+                Contacto
+              </a>
             </nav>
 
             {socials.length > 0 && (
@@ -391,13 +404,8 @@ export function LandingLayout({ business }: LandingLayoutProps) {
     )
   }
 
-  /* ------------------------------------------------------ CATÁLOGO / INFO */
+  /* ---------------------------------------- SERVICIOS / NOSOTROS / CONTACTO */
 
-  const contacts = [
-    { Icon: Phone, text: business.phone, href: `tel:${business.phone.replace(/[^\d+]/g, "")}` },
-    { Icon: Mail, text: business.email, href: `mailto:${business.email}` },
-    { Icon: Globe, text: business.website.replace(/^https?:\/\//, ""), href: business.website },
-  ].filter((c) => c.text)
 
   return (
     <div className="min-h-dvh" style={{ background: T.bg, color: T.text, fontFamily }}>
@@ -425,8 +433,8 @@ export function LandingLayout({ business }: LandingLayoutProps) {
 
       {/* Barra fija: cambiar de sección sin volver a la portada */}
       <nav className="sticky top-0 z-30 mt-4" style={{ background: T.fade, borderBottom: `1px solid ${T.border}` }}>
-        <div className="relative max-w-5xl mx-auto h-[52px] flex items-stretch justify-center gap-8">
-          {([["#servicios", mainTabLabel, "catalog"], ["#informacion", "Información", "info"]] as const).map(([href, label, id]) => (
+        <div className="relative max-w-5xl mx-auto h-[52px] flex items-stretch justify-center gap-6 sm:gap-10">
+          {([["#servicios", mainTabLabel, "catalog"], ["#nosotros", "Nosotros", "about"], ["#contacto", "Contacto", "contact"]] as const).map(([href, label, id]) => (
             <a
               key={id}
               href={href}
@@ -473,85 +481,25 @@ export function LandingLayout({ business }: LandingLayoutProps) {
           />
         )}
 
-        {view === "info" && (
-          <div className="py-10 grid gap-10 md:grid-cols-2 md:gap-14">
-            <div className="space-y-9">
-              <section>
-                <h2 className="text-3xl leading-tight" style={DISPLAY_FONT}>Sobre nosotros</h2>
-                <p className="mt-3 text-base leading-relaxed whitespace-pre-line text-pretty" style={{ color: T.muted }}>
-                  {business.description || `Bienvenido a ${business.name}.`}
-                </p>
-              </section>
+        {view === "about" && (
+          <AboutSection business={business} T={T} whatsappUrl={whatsappUrl} />
+        )}
 
-              {business.schedule && (
-                <section>
-                  <h2 className="text-3xl leading-tight" style={DISPLAY_FONT}>Horarios</h2>
-                  <p className="mt-3 flex gap-3 text-base leading-relaxed">
-                    <Clock className="size-5 mt-1 shrink-0" style={{ color: T.muted }} />
-                    {business.schedule}
-                  </p>
-                </section>
-              )}
-
-              {(contacts.length > 0 || whatsappUrl) && (
-                <section>
-                  <h2 className="text-3xl leading-tight" style={DISPLAY_FONT}>Contacto</h2>
-                  <div className="mt-2">
-                    {contacts.map(({ Icon, text, href }) => (
-                      <a key={href} href={href} className="flex items-center gap-3 min-h-11 text-base break-all hover:underline underline-offset-4">
-                        <Icon className="size-5 shrink-0" style={{ color: T.muted }} />
-                        {text}
-                      </a>
-                    ))}
-                  </div>
-                  {whatsappUrl && (
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-4 h-[52px] px-6 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-transform hover:-translate-y-0.5"
-                      style={{ background: business.primary_color, color: onPrimary }}
-                    >
-                      <MessageCircle className="size-[18px]" />
-                      Escribir por WhatsApp
-                    </a>
-                  )}
-                </section>
-              )}
-            </div>
-
-            {business.address && (
-              <section className="flex flex-col">
-                <h2 className="text-3xl leading-tight" style={DISPLAY_FONT}>Ubicación</h2>
-                <p className="mt-3 flex gap-3 text-base leading-relaxed">
-                  <MapPin className="size-5 mt-1 shrink-0" style={{ color: T.muted }} />
-                  {fullAddress}
-                </p>
-                <iframe
-                  title={`Mapa de ${business.name}`}
-                  loading="lazy"
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent(fullAddress)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
-                  className="mt-4 w-full h-72 md:h-auto md:flex-1 md:min-h-80 rounded-2xl"
-                  style={{ border: `1px solid ${T.border}` }}
-                />
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-3 min-h-11 inline-flex items-center gap-2 text-[15px] font-semibold hover:underline underline-offset-4"
-                >
-                  <ExternalLink className="size-4" />
-                  Abrir en Google Maps
-                </a>
-              </section>
-            )}
-          </div>
+        {view === "contact" && (
+          <ContactSection
+            business={business}
+            T={T}
+            onPrimary={onPrimary}
+            whatsappUrl={whatsappUrl}
+            fullAddress={fullAddress}
+            socials={socials}
+          />
         )}
 
         <footer className="pt-12 pb-28 md:pb-12 text-center">{promo}</footer>
       </main>
 
-      {whatsappUrl && view === "catalog" && (
+      {whatsappUrl && view !== "contact" && (
         <a
           href={whatsappUrl}
           target="_blank"
@@ -562,6 +510,325 @@ export function LandingLayout({ business }: LandingLayoutProps) {
         >
           <MessageCircle className="size-6" />
         </a>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------ NOSOTROS */
+
+/** Rótulo pequeño sobre los títulos, con una raya en el color del negocio. */
+function Eyebrow({ children, T, accent, center }: { children: React.ReactNode; T: ThemeTokens; accent: string; center?: boolean }) {
+  const line = <span aria-hidden className="h-px w-8 shrink-0" style={{ background: accent }} />
+  return (
+    <p
+      className={`flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] ${center ? "justify-center" : ""}`}
+      style={{ color: T.muted }}
+    >
+      {line}
+      {children}
+      {center && line}
+    </p>
+  )
+}
+
+/** Un párrafo por cada línea en blanco del texto que se escribió en el panel. */
+function Paragraphs({ text, color, className = "" }: { text: string; color: string; className?: string }) {
+  return text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p, i) => (
+      <p key={i} className={`leading-relaxed text-pretty whitespace-pre-line ${className}`} style={{ color }}>
+        {p}
+      </p>
+    ))
+}
+
+/** Foto vertical con un marco desplazado en el color del negocio. */
+function Portrait({ member, T, accent, sizes }: { member: TeamMember; T: ThemeTokens; accent: string; sizes: string }) {
+  const initials = member.name
+    .replace(/^(dra?|dr)\.?\s+/i, "")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+  return (
+    <div className="relative pr-3 pb-3">
+      <div aria-hidden className="absolute inset-0 left-3 top-3 rounded-[28px]" style={{ border: `1.5px solid ${accent}` }} />
+      <div
+        className="relative aspect-[4/5] rounded-[28px] overflow-hidden flex items-center justify-center"
+        style={{ background: T.surface }}
+      >
+        {member.photo_url ? (
+          <Image src={member.photo_url} alt={member.name} fill sizes={sizes} className="object-cover" />
+        ) : (
+          <span className="text-6xl uppercase" style={{ ...DISPLAY_FONT, color: T.muted }}>{initials}</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function AboutSection({ business, T, whatsappUrl }: { business: BusinessDetails; T: ThemeTokens; whatsappUrl: string }) {
+  const team = business.team ?? []
+  const accent = business.primary_color
+  const lead = team.length === 1 ? team[0] : null
+  const about = business.description || (team.length === 0 ? `Bienvenido a ${business.name}.` : "")
+
+  return (
+    <div className="py-12 md:py-20 space-y-16 md:space-y-24">
+      {lead && (
+        <section className="grid gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-16 md:items-start">
+          <div className="w-full max-w-[340px] mx-auto md:max-w-none md:sticky md:top-20">
+            <Portrait member={lead} T={T} accent={accent} sizes="(min-width: 768px) 40vw, 340px" />
+          </div>
+          <div>
+            <Eyebrow T={T} accent={accent}>Quién soy</Eyebrow>
+            <h2 className="mt-4 text-[40px] md:text-[56px] leading-[1.02] text-balance" style={DISPLAY_FONT}>
+              {lead.name}
+            </h2>
+            {lead.role && <p className="mt-3 text-base font-medium" style={{ color: T.muted }}>{lead.role}</p>}
+            {lead.bio && (
+              <div className="mt-7 space-y-4">
+                <Paragraphs text={lead.bio} color={T.text} className="text-base md:text-[17px]" />
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {team.length > 1 && (
+        <section>
+          <Eyebrow T={T} accent={accent} center>Nuestro equipo</Eyebrow>
+          <h2 className="mt-4 text-center text-[36px] md:text-5xl leading-tight text-balance" style={DISPLAY_FONT}>
+            Conoce a quienes te atienden
+          </h2>
+          <ul className="mt-12 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+            {team.map((m) => (
+              <li key={m.id} className="w-full max-w-[340px] mx-auto sm:max-w-none">
+                <Portrait member={m} T={T} accent={accent} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 340px" />
+                <h3 className="mt-6 text-[28px] leading-tight" style={DISPLAY_FONT}>{m.name}</h3>
+                {m.role && <p className="mt-1 text-[15px] font-medium" style={{ color: T.muted }}>{m.role}</p>}
+                {m.bio && (
+                  <div className="mt-3 space-y-3">
+                    <Paragraphs text={m.bio} color={T.text} className="text-[15px]" />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {about && (
+        <section className="rounded-[28px] px-6 py-12 md:px-16 md:py-16 text-center" style={{ background: T.surface }}>
+          <Eyebrow T={T} accent={accent} center>Sobre nosotros</Eyebrow>
+          <div className="mt-6 max-w-2xl mx-auto space-y-4">
+            <Paragraphs text={about} color={T.text} className="text-[17px] md:text-xl" />
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col items-center text-center">
+        <h2 className="text-[32px] md:text-4xl leading-tight" style={DISPLAY_FONT}>¿Hablamos?</h2>
+        <p className="mt-2 text-base" style={{ color: T.muted }}>Escríbenos y te respondemos lo antes posible.</p>
+        <div className="mt-6 flex flex-col sm:flex-row gap-3 w-full max-w-[300px] sm:max-w-none sm:w-auto">
+          <a
+            href="#contacto"
+            className="h-[52px] px-7 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold transition-transform duration-300 ease-out hover:-translate-y-1"
+            style={{ border: `1.5px solid ${T.text}` }}
+          >
+            Ver contacto
+          </a>
+          {whatsappUrl && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="h-[52px] px-7 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold transition-transform duration-300 ease-out hover:-translate-y-1"
+              style={{ background: T.text, color: T.fade }}
+            >
+              <MessageCircle className="size-[18px]" />
+              Escribir por WhatsApp
+            </a>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------ CONTACTO */
+
+type Social = { label: string; href: string; Icon: (p: { className?: string }) => React.ReactNode }
+
+function ContactSection({
+  business,
+  T,
+  onPrimary,
+  whatsappUrl,
+  fullAddress,
+  socials,
+}: {
+  business: BusinessDetails
+  T: ThemeTokens
+  onPrimary: string
+  whatsappUrl: string
+  fullAddress: string
+  socials: Social[]
+}) {
+  const accent = business.primary_color
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`
+
+  const items = [
+    business.phone && {
+      Icon: Phone,
+      label: "Teléfono",
+      value: business.phone,
+      href: `tel:${business.phone.replace(/[^\d+]/g, "")}`,
+      action: "Llamar",
+    },
+    business.email && { Icon: Mail, label: "Correo", value: business.email, href: `mailto:${business.email}`, action: "Escribir" },
+    business.address && { Icon: MapPin, label: "Dirección", value: fullAddress, href: mapsUrl, action: "Cómo llegar", external: true },
+    business.schedule && { Icon: Clock, label: "Horario", value: business.schedule },
+  ].filter(Boolean) as {
+    Icon: typeof Phone
+    label: string
+    value: string
+    href?: string
+    action?: string
+    external?: boolean
+  }[]
+
+  const cols = items.length >= 4 ? "lg:grid-cols-4" : items.length === 3 ? "lg:grid-cols-3" : ""
+  const website = business.website
+    ? { label: business.website.replace(/^https?:\/\//, "").replace(/\/$/, ""), href: business.website }
+    : null
+
+  return (
+    <div className="py-12 md:py-20 space-y-12 md:space-y-16">
+      <header className="text-center">
+        <Eyebrow T={T} accent={accent} center>Contacto</Eyebrow>
+        <h2 className="mt-4 text-[40px] md:text-[56px] leading-[1.02] text-balance" style={DISPLAY_FONT}>
+          Estamos para atenderte
+        </h2>
+        <p className="mt-3 text-base" style={{ color: T.muted }}>Llámanos, escríbenos o visítanos.</p>
+      </header>
+
+      {items.length > 0 && (
+        <ul className={`grid gap-4 sm:grid-cols-2 ${cols}`}>
+          {items.map(({ Icon, label, value, href, action, external }) => {
+            const body = (
+              <>
+                <span
+                  className="size-14 shrink-0 rounded-full flex items-center justify-center transition-transform duration-300 ease-out group-hover:-translate-y-1"
+                  style={{ background: accent, color: onPrimary }}
+                >
+                  <Icon className="size-6" strokeWidth={1.8} />
+                </span>
+                <span className="flex flex-1 flex-col gap-1 sm:items-center">
+                  <span className="sm:mt-1 text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: T.muted }}>{label}</span>
+                  <span className="text-[15px] leading-relaxed text-pretty [overflow-wrap:anywhere]">{value}</span>
+                  {action && <span className="mt-auto pt-1 sm:pt-2 text-sm font-semibold underline underline-offset-4 decoration-1">{action}</span>}
+                </span>
+              </>
+            )
+            const className = "group h-full flex items-center gap-4 rounded-3xl px-5 py-5 text-left sm:flex-col sm:gap-2 sm:py-8 sm:text-center"
+            const style = { background: T.surface, border: `1px solid ${T.border}` }
+            return (
+              <li key={label}>
+                {href ? (
+                  <a href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined} className={className} style={style}>
+                    {body}
+                  </a>
+                ) : (
+                  <div className={className} style={style}>{body}</div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {whatsappUrl && (
+        <section
+          className="rounded-[28px] px-6 py-10 md:px-14 md:py-12 flex flex-col md:flex-row items-center justify-between gap-7 text-center md:text-left"
+          style={{ background: T.text, color: T.fade }}
+        >
+          <div>
+            <span aria-hidden className="block h-px w-10 mx-auto md:mx-0 mb-5" style={{ background: accent }} />
+            <h2 className="text-[32px] md:text-4xl leading-tight text-balance" style={DISPLAY_FONT}>¿Quieres una cotización?</h2>
+            <p className="mt-2 text-base opacity-80">Cuéntanos qué necesitas y te respondemos por WhatsApp.</p>
+          </div>
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 h-[52px] px-7 rounded-xl inline-flex items-center justify-center gap-2 text-[15px] font-semibold transition-transform duration-300 ease-out hover:-translate-y-1"
+            style={{ background: T.fade, color: T.text }}
+          >
+            <MessageCircle className="size-[18px]" />
+            Quiero una cotización
+          </a>
+        </section>
+      )}
+
+      {business.address && (
+        <section>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h2 className="text-[32px] md:text-4xl leading-tight" style={DISPLAY_FONT}>Cómo llegar</h2>
+            <a
+              href={mapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="min-h-11 inline-flex items-center gap-2 text-[15px] font-semibold hover:underline underline-offset-4"
+            >
+              <ExternalLink className="size-4" />
+              Abrir en Google Maps
+            </a>
+          </div>
+          <iframe
+            title={`Mapa de ${business.name}`}
+            loading="lazy"
+            src={`https://maps.google.com/maps?q=${encodeURIComponent(fullAddress)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+            className="mt-4 block w-full h-80 md:h-[420px] rounded-[28px]"
+            style={{ border: `1px solid ${T.border}` }}
+          />
+        </section>
+      )}
+
+      {(socials.length > 0 || website) && (
+        <section className="flex flex-col items-center gap-4 text-center">
+          <Eyebrow T={T} accent={accent} center>Síguenos</Eyebrow>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {socials.map(({ label, href, Icon }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={label}
+                className="size-11 rounded-full flex items-center justify-center transition-transform hover:-translate-y-0.5"
+                style={{ background: T.text, color: T.fade }}
+              >
+                <Icon className="size-[18px]" />
+              </a>
+            ))}
+            {website && (
+              <a
+                href={website.href}
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-11 px-4 rounded-full inline-flex items-center gap-2 text-sm font-semibold"
+                style={{ border: `1px solid ${T.border}` }}
+              >
+                <Globe className="size-4" />
+                {website.label}
+              </a>
+            )}
+          </div>
+        </section>
       )}
     </div>
   )

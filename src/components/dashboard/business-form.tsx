@@ -289,11 +289,14 @@ export function BusinessForm() {
             <Label htmlFor="description">Descripción</Label>
             <textarea
               id="description"
-              rows={3}
+              rows={4}
               placeholder="Describe brevemente tu negocio..."
               className="flex w-full rounded-xl border border-input bg-background px-4 py-3 text-sm transition-all duration-200 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary resize-none"
               {...register("description")}
             />
+            <p className="text-xs text-muted-foreground">
+              Aparece en la sección Nosotros de tu página. Las personas del equipo se agregan en Equipo.
+            </p>
             {errors.description && (
               <p className="text-sm text-destructive">
                 {errors.description.message}
@@ -312,7 +315,7 @@ export function BusinessForm() {
           <div>
             <h2 className="text-lg font-semibold">Contacto</h2>
             <p className="text-sm text-muted-foreground">
-              Cómo pueden contactarte los clientes
+              Se muestran en la sección Contacto de tu página
             </p>
           </div>
         </div>
@@ -390,7 +393,7 @@ export function BusinessForm() {
           <div>
             <h2 className="text-lg font-semibold">Ubicación</h2>
             <p className="text-sm text-muted-foreground">
-              Dónde se encuentra tu negocio
+              Con la dirección aparece el mapa en la sección Contacto de tu página
             </p>
           </div>
         </div>
