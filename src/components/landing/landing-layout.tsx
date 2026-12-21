@@ -693,6 +693,16 @@ function Gallery({ photos, name, T, accent }: { photos: string[]; name: string; 
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" })
   }
 
+  // Con pocas fotos ocupan todo el ancho; con más, carrusel de tres en pantalla.
+  const few = photos.length <= 3
+  const itemWidth = few
+    ? photos.length === 1
+      ? "w-full"
+      : photos.length === 2
+        ? "w-[78%] sm:w-[calc((100%-1rem)/2)]"
+        : "w-[78%] sm:w-[45%] md:w-[calc((100%-2rem)/3)]"
+    : "w-[78%] sm:w-[45%] md:w-[calc((100%-2rem)/3)]"
+
   const arrow = "size-11 rounded-full flex items-center justify-center cursor-pointer transition-transform hover:-translate-y-0.5"
 
   return (
@@ -704,7 +714,7 @@ function Gallery({ photos, name, T, accent }: { photos: string[]; name: string; 
             Conoce nuestro espacio
           </h2>
         </div>
-        {photos.length > 1 && (
+        {!few && (
           <div className="hidden md:flex gap-2 shrink-0">
             <button type="button" aria-label="Fotos anteriores" onClick={() => scroll(-1)} className={arrow} style={{ border: `1px solid ${T.border}` }}>
               <ChevronLeft className="size-5" />
@@ -726,7 +736,7 @@ function Gallery({ photos, name, T, accent }: { photos: string[]; name: string; 
             type="button"
             onClick={() => setOpen(i)}
             aria-label={`Ver foto ${i + 1} de ${photos.length}`}
-            className="group relative shrink-0 snap-start w-[78%] sm:w-[45%] md:w-[calc((100%-2rem)/3)] aspect-square rounded-3xl overflow-hidden cursor-zoom-in"
+            className={`group relative shrink-0 snap-start ${itemWidth} ${photos.length === 1 ? "aspect-[16/9]" : "aspect-square"} rounded-3xl overflow-hidden cursor-zoom-in`}
             style={{ background: T.surface }}
           >
             <Image
