@@ -282,6 +282,7 @@ export function BusinessForm() {
             >
               <option value="restaurant">Restaurante (Muestra botón MENÚ)</option>
               <option value="services">Empresa / Servicios (Muestra botón SERVICIOS)</option>
+              <option value="store">Tienda / Productos (Muestra botón PRODUCTOS)</option>
             </select>
             {errors.category && (
               <p className="text-sm text-destructive">{errors.category.message}</p>

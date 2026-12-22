@@ -194,6 +194,7 @@ type View = "portal" | "catalog" | "about" | "contact"
 // #informacion queda por los enlaces que ya se compartieron.
 const VIEW_BY_HASH: Record<string, View> = {
   "#servicios": "catalog",
+  "#productos": "catalog",
   "#nosotros": "about",
   "#contacto": "contact",
   "#informacion": "contact",
@@ -283,7 +284,9 @@ export function LandingLayout({ business }: LandingLayoutProps) {
       : "var(--font-plus-jakarta), system-ui, sans-serif"
 
   const isFoodType = business.category === "restaurant"
-  const mainTabLabel = isFoodType ? "Menú" : "Servicios"
+  const isStoreType = business.category === "store"
+  const mainTabLabel = isFoodType ? "Menú" : isStoreType ? "Productos" : "Servicios"
+  const mainTabHref = isStoreType ? "#productos" : "#servicios"
 
   const whatsappNumber = business.whatsapp.replace(/\D/g, "")
   const whatsappUrl = whatsappNumber
@@ -350,7 +353,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
             )}
 
             <nav className="mt-8 w-full max-w-[300px] flex flex-col gap-3">
-              <a href="#servicios" className={buttonClass} style={outlineStyle}>
+              <a href={mainTabHref} className={buttonClass} style={outlineStyle}>
                 {mainTabLabel}
               </a>
               <a href="#nosotros" className={buttonClass} style={outlineStyle}>
@@ -439,7 +442,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
       {/* Barra fija: cambiar de sección sin volver a la portada */}
       <nav className="sticky top-0 z-30 mt-4" style={{ background: T.fade, borderBottom: `1px solid ${T.border}` }}>
         <div className="relative max-w-5xl mx-auto h-[52px] flex items-stretch justify-center gap-6 sm:gap-10">
-          {([["#servicios", mainTabLabel, "catalog"], ["#nosotros", "Nosotros", "about"], ["#contacto", "Contacto", "contact"]] as const).map(([href, label, id]) => (
+          {([[mainTabHref, mainTabLabel, "catalog"], ["#nosotros", "Nosotros", "about"], ["#contacto", "Contacto", "contact"]] as const).map(([href, label, id]) => (
             <a
               key={id}
               href={href}
@@ -482,6 +485,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
             showSearch={showSearch}
             businessName={business.name}
             isFood={isFoodType}
+            itemLabel={isFoodType || isStoreType ? "producto" : "servicio"}
             tokens={T}
           />
         )}

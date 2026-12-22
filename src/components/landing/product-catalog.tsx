@@ -41,6 +41,8 @@ interface ProductCatalogProps {
   businessEmail: string | null
   businessName: string
   isFood: boolean
+  /** Cómo se nombra lo publicado, en el buscador y en el mensaje de WhatsApp. */
+  itemLabel: "servicio" | "producto"
   tokens: Tokens
   showSearch: boolean
 }
@@ -213,6 +215,7 @@ export function ProductCatalog({
   businessEmail,
   businessName,
   isFood,
+  itemLabel,
   tokens,
   showSearch,
 }: ProductCatalogProps) {
@@ -316,7 +319,7 @@ export function ProductCatalog({
           type="search"
           autoFocus
           aria-label="Buscar en el catálogo"
-          placeholder={isFood ? "Buscar en el menú" : "Buscar un servicio"}
+          placeholder={isFood ? "Buscar en el menú" : `Buscar un ${itemLabel}`}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="mb-6"
@@ -429,7 +432,7 @@ export function ProductCatalog({
             ctaLabel={whatsapp ? `Contactar a ${businessName}` : isFood ? "Pedir" : "Consultar"}
             whatsappHref={
               whatsapp
-                ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hola! Me interesa este servicio: ${detail.name}. Muchas gracias!`)}`
+                ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hola! Me interesa este ${itemLabel}: ${detail.name}. Muchas gracias!`)}`
                 : undefined
             }
             onRequest={() => {
