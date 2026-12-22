@@ -18,7 +18,7 @@ export const STORE_TEMPLATES: StoreTemplateInfo[] = [
     name: "Profesional",
     description:
       "Portada con foto, servicios por categoría en tarjetas y galería de resultados. Ideal para consultorios, estética y servicios.",
-    suggestedFor: ["services", "restaurant"],
+    suggestedFor: ["services", "restaurant", "store"],
   },
 ]
 
