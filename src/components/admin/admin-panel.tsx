@@ -91,17 +91,17 @@ export function AdminPanel({ users }: { users: AdminUser[] }) {
       {visible.length === 0 ? (
         <p className="text-center text-muted-foreground py-16">No hay usuarios que coincidan.</p>
       ) : (
-        <ul className="space-y-3">
-          {visible.map(({ user, status }) => (
-            <UserRow key={user.id} user={user} status={status} />
+        <ol className="space-y-3">
+          {visible.map(({ user, status }, i) => (
+            <UserRow key={user.id} number={i + 1} user={user} status={status} />
           ))}
-        </ul>
+        </ol>
       )}
     </div>
   )
 }
 
-function UserRow({ user, status }: { user: AdminUser; status: LicenseStatus }) {
+function UserRow({ number, user, status }: { number: number; user: AdminUser; status: LicenseStatus }) {
   const [isPending, startTransition] = useTransition()
   const [isPickingDate, setIsPickingDate] = useState(false)
   const [date, setDate] = useState("")
@@ -134,106 +134,112 @@ function UserRow({ user, status }: { user: AdminUser; status: LicenseStatus }) {
   }
 
   return (
-    <li className="bg-card rounded-2xl border border-border/50 p-5 shadow-sm">
-      <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 mb-1">
-            <span className="font-semibold truncate">{user.name}</span>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_STYLE[status]}`}>
-              {STATUS_LABEL[status]}
-            </span>
-            {status === "pending" && user.requestedCycle && (
-              <span className="text-xs font-semibold text-primary">Pidió plan {CYCLE_LABEL[user.requestedCycle]}</span>
+    <li className="flex items-start gap-2 sm:gap-3">
+      {/* Posición en la lista: el último número dice cuántas fichas hay. */}
+      <span className="w-8 shrink-0 pt-5 text-right text-sm font-semibold leading-6 tabular-nums text-muted-foreground">
+        {String(number).padStart(3, "0")}
+      </span>
+      <div className="flex-1 min-w-0 bg-card rounded-2xl border border-border/50 p-5 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="font-semibold truncate">{user.name}</span>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_STYLE[status]}`}>
+                {STATUS_LABEL[status]}
+              </span>
+              {status === "pending" && user.requestedCycle && (
+                <span className="text-xs font-semibold text-primary">Pidió plan {CYCLE_LABEL[user.requestedCycle]}</span>
+              )}
+            </div>
+            <p className="text-sm text-muted-foreground truncate">
+              {user.email}
+              {user.phone && ` · ${user.phone}`}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {user.expiresAt
+                ? `${status === "expired" ? "Venció" : "Vence"} el ${formatDate(user.expiresAt)}`
+                : "Sin licencia"}
+              {user.cycle && ` · ${CYCLE_LABEL[user.cycle]}`}
+              {` · IA: ${isLicenseActive(user.aiExpiresAt) ? "activa" : "sin plan"}`}
+              {` · Registrado el ${formatDate(user.createdAt)}`}
+            </p>
+            {user.slug && (
+              <Link
+                href={`/${user.slug}`}
+                target="_blank"
+                className="inline-flex items-center gap-1 text-sm text-primary hover:underline mt-1"
+              >
+                /{user.slug}
+                <ExternalLink className="size-3" />
+              </Link>
             )}
           </div>
-          <p className="text-sm text-muted-foreground truncate">
-            {user.email}
-            {user.phone && ` · ${user.phone}`}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {user.expiresAt
-              ? `${status === "expired" ? "Venció" : "Vence"} el ${formatDate(user.expiresAt)}`
-              : "Sin licencia"}
-            {user.cycle && ` · ${CYCLE_LABEL[user.cycle]}`}
-            {` · IA: ${isLicenseActive(user.aiExpiresAt) ? "activa" : "sin plan"}`}
-            {` · Registrado el ${formatDate(user.createdAt)}`}
-          </p>
-          {user.slug && (
-            <Link
-              href={`/${user.slug}`}
-              target="_blank"
-              className="inline-flex items-center gap-1 text-sm text-primary hover:underline mt-1"
-            >
-              /{user.slug}
-              <ExternalLink className="size-3" />
-            </Link>
-          )}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isPending && <Loader2 className="size-4 animate-spin text-primary" aria-label="Guardando" />}
-          {user.businessId && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={isPending}
-              onClick={() =>
-                startTransition(async () => {
-                  const result = await startSupport(user.businessId!)
-                  if (result && !result.ok) toast.error(result.error)
-                })
-              }
-            >
-              <Headset className="size-4" />
-              Administrar tienda
-            </Button>
-          )}
-          <Button size="sm" disabled={isPending} onClick={() => run(() => extendLicense(user.id, "monthly"), "+1 mes")}>
-            <Plus className="size-4" />1 mes
-          </Button>
-          <Button size="sm" disabled={isPending} onClick={() => run(() => extendLicense(user.id, "annual"), "+1 año")}>
-            <Plus className="size-4" />1 año
-          </Button>
-          <Button size="sm" variant="outline" disabled={isPending} onClick={() => setIsPickingDate(!isPickingDate)}>
-            <CalendarDays className="size-4" />
-            Fecha
-          </Button>
-          {(status === "active" || status === "expiring") && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={isPending}
-              className="text-destructive"
-              onClick={() => {
-                if (confirm(`¿Suspender la licencia de ${user.name}? Su tienda dejará de verse de inmediato.`)) {
-                  run(() => suspendLicense(user.id), "licencia suspendida")
+          <div className="flex flex-wrap items-center gap-2">
+            {isPending && <Loader2 className="size-4 animate-spin text-primary" aria-label="Guardando" />}
+            {user.businessId && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isPending}
+                onClick={() =>
+                  startTransition(async () => {
+                    const result = await startSupport(user.businessId!)
+                    if (result && !result.ok) toast.error(result.error)
+                  })
                 }
-              }}
-            >
-              <Ban className="size-4" />
-              Suspender
+              >
+                <Headset className="size-4" />
+                Administrar tienda
+              </Button>
+            )}
+            <Button size="sm" disabled={isPending} onClick={() => run(() => extendLicense(user.id, "monthly"), "+1 mes")}>
+              <Plus className="size-4" />1 mes
             </Button>
-          )}
+            <Button size="sm" disabled={isPending} onClick={() => run(() => extendLicense(user.id, "annual"), "+1 año")}>
+              <Plus className="size-4" />1 año
+            </Button>
+            <Button size="sm" variant="outline" disabled={isPending} onClick={() => setIsPickingDate(!isPickingDate)}>
+              <CalendarDays className="size-4" />
+              Fecha
+            </Button>
+            {(status === "active" || status === "expiring") && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={isPending}
+                className="text-destructive"
+                onClick={() => {
+                  if (confirm(`¿Suspender la licencia de ${user.name}? Su tienda dejará de verse de inmediato.`)) {
+                    run(() => suspendLicense(user.id), "licencia suspendida")
+                  }
+                }}
+              >
+                <Ban className="size-4" />
+                Suspender
+              </Button>
+            )}
+          </div>
         </div>
-      </div>
 
-      {isPickingDate && (
-        <form
-          className="flex flex-wrap items-end gap-2 mt-4 pt-4 border-t border-border/40"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (date) run(() => setLicenseDate(user.id, date), "fecha actualizada")
-          }}
-        >
-          <label className="text-sm">
-            <span className="block text-muted-foreground mb-1">Vence el</span>
-            <Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="w-auto" />
-          </label>
-          <Button size="sm" type="submit" disabled={isPending || !date}>
-            Guardar fecha
-          </Button>
-        </form>
-      )}
+        {isPickingDate && (
+          <form
+            className="flex flex-wrap items-end gap-2 mt-4 pt-4 border-t border-border/40"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (date) run(() => setLicenseDate(user.id, date), "fecha actualizada")
+            }}
+          >
+            <label className="text-sm">
+              <span className="block text-muted-foreground mb-1">Vence el</span>
+              <Input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="w-auto" />
+            </label>
+            <Button size="sm" type="submit" disabled={isPending || !date}>
+              Guardar fecha
+            </Button>
+          </form>
+        )}
+      </div>
     </li>
   )
 }
