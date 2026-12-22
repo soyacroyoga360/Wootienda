@@ -348,8 +348,11 @@ export function ProductCatalog({
                     style={{ boxShadow: active ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
                   >
                     {c.vector ? (
-                      <span className="size-full flex items-center justify-center" style={{ background: primaryColor, color: onPrimary }}>
-                        <c.vector className="size-9 md:size-10" strokeWidth={1.5} aria-hidden="true" />
+                      <span
+                        className="size-full rounded-full flex items-center justify-center bg-white border-[6px]"
+                        style={{ borderColor: primaryColor, color: primaryColor }}
+                      >
+                        <c.vector className="size-10 md:size-11" strokeWidth={2} aria-hidden="true" />
                       </span>
                     ) : (
                       <Photo src={c.image} alt="" tokens={tokens} />

@@ -38,14 +38,6 @@ function slugify(name: string) {
   )
 }
 
-function readableOn(hex: string) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex)
-  if (!m) return "#fff"
-  const n = parseInt(m[1], 16)
-  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
-  return lum > 0.6 ? "#1a1a1a" : "#fff"
-}
-
 export default function CategoriesPage() {
   const supabase = createClient()
   // En modo soporte, el dueño es el cliente que atiende el administrador.
@@ -220,16 +212,17 @@ export default function CategoriesPage() {
     }
   }
 
-  const onPrimary = readableOn(primaryColor)
-
   const circle = (row: CategoryRow) => {
     const Vector = CATEGORY_ICONS[row.icon]?.icon
     const src = row.mode === "image" ? row.imageUrl : row.mode === "photo" ? row.productPhoto : ""
     return (
       <span className="size-16 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-secondary">
         {row.mode === "vector" && Vector ? (
-          <span className="size-full flex items-center justify-center" style={{ background: primaryColor, color: onPrimary }}>
-            <Vector className="size-7" strokeWidth={1.5} />
+          <span
+            className="size-full rounded-full flex items-center justify-center bg-white border-4"
+            style={{ borderColor: primaryColor, color: primaryColor }}
+          >
+            <Vector className="size-7" strokeWidth={2} />
           </span>
         ) : src ? (
           // eslint-disable-next-line @next/next/no-img-element
