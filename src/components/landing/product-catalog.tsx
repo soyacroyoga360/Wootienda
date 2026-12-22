@@ -5,7 +5,7 @@ import { ImageOff, MessageCircle, X } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
 
 // Categorías que muestran trabajos realizados, no algo que se venda.
-const SHOWCASE_CATEGORY = /clientes felices|galer[ií]a|testimonios|resultados/i
+const SHOWCASE_CATEGORY = /clientes felices|nuestros pacientes|galer[ií]a|testimonios|resultados/i
 
 export interface Product {
   id: string
@@ -337,7 +337,7 @@ export function ProductCatalog({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedCategory(active ? null : c.name)}
-                  className="w-[calc((100vw-1rem)/3.2)] md:w-36 px-0.5 md:px-0 flex flex-col items-center gap-2.5 cursor-pointer transition-opacity"
+                  className="w-[calc((100vw-1rem)/3.2)] md:w-36 flex flex-col items-center gap-2.5 cursor-pointer transition-opacity"
                   style={{ opacity: selectedCategory && !active ? 0.55 : 1 }}
                 >
                   <span
@@ -352,7 +352,7 @@ export function ProductCatalog({
                       <Photo src={c.image} alt="" tokens={tokens} />
                     )}
                   </span>
-                  <span title={c.name} className="w-full text-xs md:text-sm font-semibold leading-tight tracking-tight text-center truncate">{c.name}</span>
+                  <span title={c.name} className={`w-full ${c.name.length > 18 ? "text-[11px]" : "text-xs"} md:text-sm font-semibold leading-tight tracking-tight text-center truncate`}>{c.name}</span>
                 </button>
               )
             })}
