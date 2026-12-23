@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { ImageOff, MessageCircle, X } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
+import { parseThemedIcon } from "@/lib/themed-icons"
+import { ThemedIcon } from "@/components/themed-icon"
 import { formatProductPrice, type Currency } from "@/lib/pricing"
 
 // Categorías que muestran trabajos realizados, no algo que se venda.
@@ -33,7 +35,7 @@ interface ProductCatalogProps {
   products: Product[]
   /** Ícono por nombre de categoría; las que no tengan usan la foto de un producto. */
   categoryIcons?: Record<string, string>
-  /** Ícono vectorial por categoría (nombre de CATEGORY_ICONS), si no tiene imagen propia. */
+  /** Ícono vectorial por categoría (nombre de CATEGORY_ICONS o ícono de tema), si no tiene imagen propia. */
   categoryVectors?: Record<string, string>
   /** Orden elegido en el panel; las que no estén van después, en el orden del catálogo. */
   categoryOrder?: string[]
@@ -243,6 +245,7 @@ export function ProductCatalog({
       items,
       image: categoryIcons?.[name] || (categoryVectors?.[name] ? "" : items.find((p) => p.image_url)?.image_url || ""),
       vector: categoryIcons?.[name] ? undefined : CATEGORY_ICONS[categoryVectors?.[name] ?? ""]?.icon,
+      themed: categoryIcons?.[name] ? null : parseThemedIcon(categoryVectors?.[name]),
       showcase: SHOWCASE_CATEGORY.test(name),
     }))
     const rank = (name: string) => {
@@ -354,7 +357,9 @@ export function ProductCatalog({
                     className="w-[88%] max-w-24 aspect-square md:size-24 rounded-full overflow-hidden block"
                     style={{ boxShadow: active ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
                   >
-                    {c.vector ? (
+                    {c.themed ? (
+                      <ThemedIcon icon={c.themed} brandColor={primaryColor} className="size-full" />
+                    ) : c.vector ? (
                       <span
                         className="size-full rounded-full flex items-center justify-center bg-white border-[6px]"
                         style={{ borderColor: primaryColor, color: primaryColor }}
