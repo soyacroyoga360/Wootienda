@@ -368,7 +368,7 @@ export function ProductCatalog({
 
       {/* Sin categoría elegida se ven todos los servicios juntos; al tocar una, solo los suyos. */}
       {services.length > 0 && (
-        <div className="mt-8 md:mt-12 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+        <div className="mt-8 md:mt-12 grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-5">
           {services.map((p) => (
             <button
               key={p.id}
