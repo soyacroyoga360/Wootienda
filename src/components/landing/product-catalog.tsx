@@ -212,6 +212,9 @@ function ProductDetail({ product, currency, tokens, primaryColor, onPrimary, cta
   )
 }
 
+/** Aureola de la categoría elegida cuando la marca es casi negra. */
+const GOLD_RING = "#EBB749"
+
 /** Un color tan oscuro que, en la aureola, no se distinguiría del negro de las demás. */
 function looksBlack(hex: string) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex)
@@ -278,9 +281,7 @@ export function ProductCatalog({
     ...categories.map((c) => ({ key: c.name, label: c.name, image: c.image, vector: c.vector, themed: c.themed })),
   ]
 
-  // Con una marca casi negra, la categoría elegida se señala con un anillo por fuera.
-  const darkBrand = looksBlack(primaryColor)
-  const haloColor = darkBrand && isDark ? tokens.text : primaryColor
+  const activeRing = looksBlack(primaryColor) ? GOLD_RING : primaryColor
 
   const query = showSearch ? searchQuery.trim().toLowerCase() : ""
   const sections = categories
@@ -379,10 +380,10 @@ export function ProductCatalog({
                 >
                   <span
                     className="w-[88%] max-w-24 aspect-square md:size-24 rounded-full overflow-hidden block"
-                    style={{ boxShadow: active && (!c.themed || darkBrand) ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${haloColor}` : "none" }}
+                    style={{ boxShadow: active && !c.themed ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
                   >
                     {c.themed ? (
-                      <ThemedIcon id={c.themed} ring={active ? primaryColor : "#000"} className="size-full" />
+                      <ThemedIcon id={c.themed} ring={active ? activeRing : "#000"} className="size-full" />
                     ) : c.vector ? (
                       <span
                         className="size-full rounded-full flex items-center justify-center bg-white border-[6px]"
