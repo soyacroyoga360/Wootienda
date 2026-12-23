@@ -8,11 +8,17 @@ import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { ArrowDown, ArrowUp, ImageOff, Loader2, Shapes, UploadCloud } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
+import { ICON_GROUPS, parseThemedIcon } from "@/lib/themed-icons"
+import { ThemedIcon } from "@/components/themed-icon"
 import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
 const MAX_UPLOAD_BYTES = 1024 * 1024
 
 type Mode = "photo" | "vector" | "image"
+
+const GENERAL_GROUP = "Generales"
+
+const isKnownIcon = (icon?: string | null): icon is string => !!icon && (icon in CATEGORY_ICONS || !!parseThemedIcon(icon))
 
 interface CategoryRow {
   /** Nombre con el que llegó, para renombrar los productos que lo usan. */
@@ -52,6 +58,7 @@ export default function CategoriesPage() {
   const [rows, setRows] = useState<CategoryRow[]>([])
   const [savedSlugs, setSavedSlugs] = useState<string[]>([])
   const [openPicker, setOpenPicker] = useState<number | null>(null)
+  const [iconGroup, setIconGroup] = useState(GENERAL_GROUP)
 
   useEffect(() => {
     async function load() {
@@ -97,13 +104,13 @@ export default function CategoriesPage() {
         setRows(
           names.map((name) => {
             const s = saved?.find((c) => c.name === name)
-            const mode: Mode = s?.custom_icon_url ? "image" : s?.icon && CATEGORY_ICONS[s.icon] ? "vector" : "photo"
+            const mode: Mode = s?.custom_icon_url ? "image" : isKnownIcon(s?.icon) ? "vector" : "photo"
             return {
               original: name,
               name,
               count: used.get(name)?.count ?? 0,
               mode,
-              icon: s?.icon && CATEGORY_ICONS[s.icon] ? s.icon : "Sparkles",
+              icon: isKnownIcon(s?.icon) ? s.icon : "Sparkles",
               imageUrl: s?.custom_icon_url ?? "",
               productPhoto: used.get(name)?.photo ?? "",
             }
@@ -122,6 +129,12 @@ export default function CategoriesPage() {
 
   const update = (i: number, patch: Partial<CategoryRow>) =>
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)))
+
+  // Abre el selector en el grupo del ícono que la categoría ya tiene.
+  const openIcons = (i: number) => {
+    setIconGroup(parseThemedIcon(rows[i].icon)?.group ?? GENERAL_GROUP)
+    setOpenPicker(i)
+  }
 
   const move = (i: number, dir: -1 | 1) =>
     setRows((r) => {
@@ -214,10 +227,13 @@ export default function CategoriesPage() {
 
   const circle = (row: CategoryRow) => {
     const Vector = CATEGORY_ICONS[row.icon]?.icon
+    const themed = parseThemedIcon(row.icon)
     const src = row.mode === "image" ? row.imageUrl : row.mode === "photo" ? row.productPhoto : ""
     return (
       <span className="size-16 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-secondary">
-        {row.mode === "vector" && Vector ? (
+        {row.mode === "vector" && themed ? (
+          <ThemedIcon id={themed.id} className="size-full" />
+        ) : row.mode === "vector" && Vector ? (
           <span
             className="size-full rounded-full flex items-center justify-center bg-white border-4"
             style={{ borderColor: primaryColor, color: primaryColor }}
@@ -262,7 +278,9 @@ export default function CategoriesPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {rows.map((row, i) => (
+          {rows.map((row, i) => {
+            const themed = parseThemedIcon(row.icon)
+            return (
             <section key={row.original} className="bg-card rounded-2xl border border-border/50 p-4 md:p-6">
               <div className="flex items-center gap-4">
                 {circle(row)}
@@ -300,7 +318,8 @@ export default function CategoriesPage() {
                     aria-checked={row.mode === mode}
                     onClick={() => {
                       update(i, { mode })
-                      setOpenPicker(mode === "vector" ? i : null)
+                      if (mode === "vector") openIcons(i)
+                      else setOpenPicker(null)
                     }}
                     className={`min-h-11 px-2 rounded-xl border-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                       row.mode === mode ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
@@ -314,6 +333,44 @@ export default function CategoriesPage() {
               {row.mode === "vector" && (
                 <div className="mt-4">
                   {openPicker === i ? (
+                    <>
+                    <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Temas de íconos">
+                      {[GENERAL_GROUP, ...ICON_GROUPS.map((g) => g.label)].map((label) => (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={iconGroup === label}
+                          onClick={() => setIconGroup(label)}
+                          className={`min-h-9 px-3 rounded-full border text-xs font-semibold cursor-pointer ${
+                            iconGroup === label ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    {ICON_GROUPS.filter((g) => g.label === iconGroup).map((g) => (
+                      <div key={g.label} className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                        {Object.entries(g.icons).map(([key, label]) => {
+                          const id = `${g.theme}/${key}`
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              aria-pressed={themed?.id === id}
+                              onClick={() => update(i, { icon: id })}
+                              className={`p-2 rounded-xl border-2 flex flex-col items-center gap-1.5 text-[11px] font-medium leading-tight text-center cursor-pointer ${
+                                themed?.id === id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
+                              }`}
+                            >
+                              <ThemedIcon id={id} className="size-14" />
+                              {label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    ))}
+                    {iconGroup === GENERAL_GROUP && (
                     <div className="grid grid-cols-6 sm:grid-cols-10 gap-2">
                       {Object.entries(CATEGORY_ICONS).map(([key, { icon: Icon, label }]) => (
                         <button
@@ -331,12 +388,16 @@ export default function CategoriesPage() {
                         </button>
                       ))}
                     </div>
+                    )}
+                    </>
                   ) : (
-                    <Button variant="outline" size="sm" onClick={() => setOpenPicker(i)}>
+                    <Button variant="outline" size="sm" onClick={() => openIcons(i)}>
                       Cambiar ícono
                     </Button>
                   )}
-                  <p className="text-xs text-muted-foreground mt-2">Se pinta con el color de tu marca.</p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {themed ? "La aureola es negra y toma el color de tu marca al seleccionar la categoría." : "Se pinta con el color de tu marca."}
+                  </p>
                 </div>
               )}
 
@@ -348,7 +409,8 @@ export default function CategoriesPage() {
                 </label>
               )}
             </section>
-          ))}
+            )
+          })}
         </div>
       )}
     </>

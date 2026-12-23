@@ -1,8 +1,11 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { ImageOff, MessageCircle, X } from "lucide-react"
+import { ImageOff, LayoutGrid, MessageCircle, X } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
+import { allIconOf, parseThemedIcon } from "@/lib/themed-icons"
+import { ThemedIcon } from "@/components/themed-icon"
+import { DragScroll } from "@/components/landing/drag-scroll"
 import { formatProductPrice, type Currency } from "@/lib/pricing"
 
 // Categorías que muestran trabajos realizados, no algo que se venda.
@@ -33,7 +36,7 @@ interface ProductCatalogProps {
   products: Product[]
   /** Ícono por nombre de categoría; las que no tengan usan la foto de un producto. */
   categoryIcons?: Record<string, string>
-  /** Ícono vectorial por categoría (nombre de CATEGORY_ICONS), si no tiene imagen propia. */
+  /** Ícono vectorial por categoría (nombre de CATEGORY_ICONS o ícono de tema), si no tiene imagen propia. */
   categoryVectors?: Record<string, string>
   /** Orden elegido en el panel; las que no estén van después, en el orden del catálogo. */
   categoryOrder?: string[]
@@ -243,6 +246,7 @@ export function ProductCatalog({
       items,
       image: categoryIcons?.[name] || (categoryVectors?.[name] ? "" : items.find((p) => p.image_url)?.image_url || ""),
       vector: categoryIcons?.[name] ? undefined : CATEGORY_ICONS[categoryVectors?.[name] ?? ""]?.icon,
+      themed: categoryIcons?.[name] ? null : parseThemedIcon(categoryVectors?.[name])?.id,
       showcase: SHOWCASE_CATEGORY.test(name),
     }))
     const rank = (name: string) => {
@@ -252,6 +256,19 @@ export function ProductCatalog({
     // sort es estable: sin orden elegido se mantiene el del catálogo.
     return list.sort((a, b) => Number(a.showcase) - Number(b.showcase) || rank(a.name) - rank(b.name))
   }, [products, categoryIcons, categoryVectors, categoryOrder])
+
+  // "Todo" va siempre de primera y es la que está elegida al entrar. Sigue el estilo de los íconos de la tienda.
+  const themedCategory = categories.map((c) => parseThemedIcon(c.themed)).find((icon) => icon !== null)
+  const filters = [
+    {
+      key: null,
+      label: "Todo",
+      image: "",
+      vector: LayoutGrid,
+      themed: themedCategory ? allIconOf(themedCategory) : undefined,
+    },
+    ...categories.map((c) => ({ key: c.name, label: c.name, image: c.image, vector: c.vector, themed: c.themed })),
+  ]
 
   const query = showSearch ? searchQuery.trim().toLowerCase() : ""
   const sections = categories
@@ -334,27 +351,27 @@ export function ProductCatalog({
         />
       )}
 
-      {/* Tocar la categoría activa vuelve a mostrar todo */}
       {categories.length > 1 && (
-        <div className="-mx-4 md:mx-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <DragScroll className="-mx-4 md:mx-0">
           {/* En celular caben tres y un pedazo de la cuarta, para que se note que hay más */}
           <div className="flex w-max mx-auto md:gap-6 px-2 md:px-4 py-2">
-            {categories.map((c) => {
-              const active = selectedCategory === c.name
+            {filters.map((c) => {
+              const active = selectedCategory === c.key
               return (
                 <button
-                  key={c.name}
+                  key={c.key ?? "__todo"}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setSelectedCategory(active ? null : c.name)}
-                  className="w-[calc((100vw-1rem)/3.2)] md:w-36 flex flex-col items-center gap-2.5 cursor-pointer transition-opacity"
-                  style={{ opacity: selectedCategory && !active ? 0.55 : 1 }}
+                  onClick={() => setSelectedCategory(c.key)}
+                  className="w-[calc((100vw-1rem)/3.2)] md:w-36 flex flex-col items-center gap-2.5 cursor-pointer"
                 >
                   <span
                     className="w-[88%] max-w-24 aspect-square md:size-24 rounded-full overflow-hidden block"
-                    style={{ boxShadow: active ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
+                    style={{ boxShadow: active && !c.themed ? `0 0 0 3px ${tokens.fade}, 0 0 0 6px ${primaryColor}` : "none" }}
                   >
-                    {c.vector ? (
+                    {c.themed ? (
+                      <ThemedIcon id={c.themed} ring={active ? primaryColor : "#000"} className="size-full" />
+                    ) : c.vector ? (
                       <span
                         className="size-full rounded-full flex items-center justify-center bg-white border-[6px]"
                         style={{ borderColor: primaryColor, color: primaryColor }}
@@ -365,15 +382,15 @@ export function ProductCatalog({
                       <Photo src={c.image} alt="" tokens={tokens} />
                     )}
                   </span>
-                  <span title={c.name} className={`w-full ${c.name.length > 18 ? "text-[11px]" : "text-xs"} md:text-sm font-semibold leading-tight tracking-tight text-center truncate`}>{c.name}</span>
+                  <span title={c.label} className={`w-full ${c.label.length > 18 ? "text-[11px]" : "text-xs"} md:text-sm font-semibold leading-tight tracking-tight text-center truncate`}>{c.label}</span>
                 </button>
               )
             })}
           </div>
-        </div>
+        </DragScroll>
       )}
 
-      {/* Sin categoría elegida se ven todos los servicios juntos; al tocar una, solo los suyos. */}
+      {/* En "Todo" se ven todos los servicios juntos; al tocar una, solo los suyos. */}
       {services.length > 0 && (
         <div className="mt-8 md:mt-12 grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-5">
           {services.map((p) => (
