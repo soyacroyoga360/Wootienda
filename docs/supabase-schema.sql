@@ -153,6 +153,12 @@ alter table public.businesses add column if not exists typography varchar(50) de
 -- Vacía = la sugerida para su rubro.
 alter table public.businesses add column if not exists template varchar(50);
 
+-- Moneda en la que la tienda publica sus precios. No se convierte nada: solo
+-- cambia cómo se muestran. products.currency no se usa.
+alter table public.businesses add column if not exists currency varchar(3) not null default 'COP';
+alter table public.businesses drop constraint if exists businesses_currency_check;
+alter table public.businesses add constraint businesses_currency_check check (currency in ('COP', 'USD'));
+
 -- Fotos de la galería de la sección Nosotros, en orden.
 alter table public.businesses add column if not exists about_photos text[] default '{}';
 
@@ -509,12 +515,13 @@ begin
     final_slug := public.generate_slug_from_name(metadata_slug);
   end if;
 
-  insert into public.businesses (user_id, slug, business_name, email)
+  insert into public.businesses (user_id, slug, business_name, email, currency)
   values (
     new.id,
     final_slug,
     coalesce(metadata_name, final_slug),
-    new.email
+    new.email,
+    case when new.raw_user_meta_data ->> 'currency' = 'USD' then 'USD' else 'COP' end
   )
   on conflict (user_id) do nothing;
 

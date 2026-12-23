@@ -1,4 +1,5 @@
 import { Resend } from "resend"
+import { formatStorePrice, type Currency } from "@/lib/pricing"
 
 // Instancia global de Resend (busca la variable de entorno RESEND_API_KEY)
 const resend = new Resend(process.env.RESEND_API_KEY || "re_placeholder_for_build")
@@ -93,7 +94,8 @@ function getInquiryEmailHtml(
   customerPhone: string,
   customerEmail: string,
   productName: string,
-  productPrice: number
+  productPrice: number,
+  currency: Currency
 ): string {
   const whatsappUrl = `https://wa.me/${customerPhone.replace(/[^0-9]/g, "")}`
 
@@ -135,7 +137,7 @@ function getInquiryEmailHtml(
               </tr>
               <tr>
                 <td style="padding-top: 8px; font-size: 14px; color: #64748b; font-weight: 600;">💰 Precio:</td>
-                <td style="padding-top: 8px; font-size: 15px; color: #0f172a; font-weight: 700;">${productPrice > 0 ? `$${productPrice.toLocaleString("es-MX")}` : "Por consultar"}</td>
+                <td style="padding-top: 8px; font-size: 15px; color: #0f172a; font-weight: 700;">${productPrice > 0 ? formatStorePrice(productPrice, currency) : "Por consultar"}</td>
               </tr>
             </table>
 
@@ -196,7 +198,8 @@ export async function sendInquiryEmail(
   customerPhone: string,
   customerEmail: string,
   productName: string,
-  productPrice: number
+  productPrice: number,
+  currency: Currency
 ) {
   if (!process.env.RESEND_API_KEY) {
     console.warn("⚠️ RESEND_API_KEY no está configurado. Notificación de cliente omitida.")
@@ -210,7 +213,8 @@ export async function sendInquiryEmail(
       customerPhone,
       customerEmail,
       productName,
-      productPrice
+      productPrice,
+      currency
     )
     const result = await resend.emails.send({
       from: `${SENDER_NAME} <${SENDER_EMAIL}>`,

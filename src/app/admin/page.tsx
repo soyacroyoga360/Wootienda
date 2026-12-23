@@ -4,7 +4,7 @@ import { ArrowLeft, ShieldCheck } from "lucide-react"
 import { AdminPanel, type AdminUser } from "@/components/admin/admin-panel"
 import { Logo } from "@/components/shared/logo"
 import { getAdminUser } from "@/lib/admin"
-import { parseCycle } from "@/lib/pricing"
+import { parseCurrency, parseCycle } from "@/lib/pricing"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 export const metadata = {
@@ -28,7 +28,7 @@ async function loadUsers(): Promise<AdminUser[]> {
   }
 
   const [businesses, licenses] = await Promise.all([
-    db.from("businesses").select("id, user_id, business_name, slug, phone, whatsapp"),
+    db.from("businesses").select("id, user_id, business_name, slug, phone, whatsapp, currency"),
     db.from("licenses").select("user_id, expires_at, billing_cycle, ai_expires_at"),
   ])
   if (businesses.error) throw businesses.error
@@ -49,6 +49,7 @@ async function loadUsers(): Promise<AdminUser[]> {
       businessId: business?.id ?? null,
       businessName: business?.business_name ?? null,
       slug: business?.slug ?? null,
+      currency: business ? parseCurrency(business.currency) : null,
       phone: business?.whatsapp || business?.phone || null,
       createdAt: user.created_at,
       expiresAt: license?.expires_at ?? null,

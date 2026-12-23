@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { requireAiPlan } from "@/lib/ai/plan"
 import { generateProductDescription } from "@/lib/ai/products"
 import { GeminiError, TEXT_MODEL } from "@/lib/ai/gemini"
+import { parseCurrency } from "@/lib/pricing"
 
 export async function POST(request: Request) {
   const gate = await requireAiPlan()
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
       businessName: gate.business.business_name,
       businessCategory: gate.business.category,
       existingDescription: typeof body?.existingDescription === "string" ? body.existingDescription.trim().slice(0, 1000) : undefined,
+      currency: parseCurrency(body?.currency),
     })
 
     await gate.supabase.from("ai_generations").insert({

@@ -176,6 +176,7 @@ export function RegisterForm({ currency, initialCycle }: RegisterFormProps) {
             full_name: data.fullName,
             username: formatSlug(data.username),
             billing_cycle: cycle,
+            currency,
           },
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },

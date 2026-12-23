@@ -8,7 +8,7 @@ import { extendLicense, restoreLicense, setLicenseDate, startSupport, suspendLic
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatDate, getLicenseStatus, isLicenseActive, STATUS_LABEL, STATUS_STYLE, type LicenseStatus } from "@/lib/license"
-import { CYCLE_LABEL, type BillingCycle } from "@/lib/pricing"
+import { CYCLE_LABEL, type BillingCycle, type Currency } from "@/lib/pricing"
 
 export interface AdminUser {
   id: string
@@ -17,6 +17,7 @@ export interface AdminUser {
   businessId: string | null
   businessName: string | null
   slug: string | null
+  currency: Currency | null
   phone: string | null
   createdAt: string
   expiresAt: string | null
@@ -35,11 +36,18 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "active", label: "Activas" },
 ]
 
+const CURRENCY_FILTERS: { value: "all" | Currency; label: string }[] = [
+  { value: "all", label: "Todas las monedas" },
+  { value: "COP", label: "Pesos (COP)" },
+  { value: "USD", label: "Dólares (USD)" },
+]
+
 // Primero lo que requiere atención.
 const ORDER: Record<LicenseStatus, number> = { pending: 0, expiring: 1, expired: 2, active: 3 }
 
 export function AdminPanel({ users }: { users: AdminUser[] }) {
   const [filter, setFilter] = useState<Filter>("all")
+  const [currency, setCurrency] = useState<"all" | Currency>("all")
   const [query, setQuery] = useState("")
 
   const rows = users
@@ -50,6 +58,7 @@ export function AdminPanel({ users }: { users: AdminUser[] }) {
   const visible = rows.filter(
     ({ user, status }) =>
       (filter === "all" || status === filter) &&
+      (currency === "all" || user.currency === currency) &&
       (!term ||
         [user.name, user.email, user.businessName, user.slug, user.phone].some((v) => v?.toLowerCase().includes(term)))
   )
@@ -86,6 +95,24 @@ export function AdminPanel({ users }: { users: AdminUser[] }) {
           onChange={(e) => setQuery(e.target.value)}
           className="pl-10"
         />
+      </div>
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por moneda">
+        {CURRENCY_FILTERS.map((c) => (
+          <button
+            key={c.value}
+            onClick={() => setCurrency(c.value)}
+            aria-pressed={currency === c.value}
+            className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-all cursor-pointer ${
+              currency === c.value
+                ? "border-primary bg-primary/5 text-primary"
+                : "border-border/50 bg-card text-muted-foreground hover:border-primary/30"
+            }`}
+          >
+            {c.label}
+            {c.value !== "all" && ` · ${users.filter((u) => u.currency === c.value).length}`}
+          </button>
+        ))}
       </div>
 
       {visible.length === 0 ? (
@@ -147,6 +174,11 @@ function UserRow({ number, user, status }: { number: number; user: AdminUser; st
               <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${STATUS_STYLE[status]}`}>
                 {STATUS_LABEL[status]}
               </span>
+              {user.currency && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold border border-border text-muted-foreground">
+                  {user.currency}
+                </span>
+              )}
               {status === "pending" && user.requestedCycle && (
                 <span className="text-xs font-semibold text-primary">Pidió plan {CYCLE_LABEL[user.requestedCycle]}</span>
               )}

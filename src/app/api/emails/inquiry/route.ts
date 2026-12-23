@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { sendInquiryEmail } from "@/lib/email"
+import { parseCurrency } from "@/lib/pricing"
 import { rateLimit } from "@/lib/rate-limit"
 import { createClient } from "@/lib/supabase/server"
 
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
 
   const { data: business } = await supabase
     .from("businesses")
-    .select("business_name, email")
+    .select("business_name, email, currency")
     .eq("id", product.business_id)
     .maybeSingle()
   if (!business?.email) return NextResponse.json({ success: false })
@@ -49,7 +50,8 @@ export async function POST(request: Request) {
     customerPhone,
     customerEmail || "",
     product.name,
-    Number(product.price) || 0
+    Number(product.price) || 0,
+    parseCurrency(business.currency)
   )
   return NextResponse.json({ success: result.success })
 }

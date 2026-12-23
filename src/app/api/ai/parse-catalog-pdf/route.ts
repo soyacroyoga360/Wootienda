@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { requireAiPlan } from "@/lib/ai/plan"
 import { extractProductsFromDocument } from "@/lib/ai/products"
 import { GeminiError } from "@/lib/ai/gemini"
+import { parseCurrency } from "@/lib/pricing"
 
 // ~10MB file, base64-inflated (~4/3), well under Gemini's 20MB inline-data cap.
 const MAX_BASE64_LENGTH = Math.ceil((10 * 1024 * 1024 * 4) / 3)
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const products = await extractProductsFromDocument(fileBase64, mimeType)
+    const products = await extractProductsFromDocument(fileBase64, mimeType, parseCurrency(body?.currency))
     return NextResponse.json({ products })
   } catch (err) {
     if (err instanceof GeminiError && err.status === 429) {
