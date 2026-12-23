@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   // RLS: solo devuelve productos activos de tiendas visibles.
   const { data: product } = await supabase
     .from("products")
-    .select("name, price, business_id")
+    .select("name, price, currency, business_id")
     .eq("id", productId)
     .eq("is_active", true)
     .maybeSingle()
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     customerEmail || "",
     product.name,
     Number(product.price) || 0,
-    parseCurrency(business.currency)
+    parseCurrency(product.currency ?? business.currency)
   )
   return NextResponse.json({ success: result.success })
 }

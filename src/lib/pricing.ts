@@ -48,6 +48,15 @@ export function formatStorePrice(amount: number, currency: Currency) {
     : `$${amount.toLocaleString("es-CO", { maximumFractionDigits: 0 })}`
 }
 
+/**
+ * Precio de un producto. Si va en otra moneda que la de su tienda se nombra
+ * ("USD $4,500"), para que nadie lo lea en la moneda de los demás.
+ */
+export function formatProductPrice(amount: number, productCurrency: Currency | null | undefined, storeCurrency: Currency) {
+  if (!productCurrency || productCurrency === storeCurrency) return formatStorePrice(amount, storeCurrency)
+  return `${productCurrency} ${formatStorePrice(amount, productCurrency).replace(/\.00$/, "")}`
+}
+
 /** Los pesos van enteros; los dólares, con centavos. */
 export function roundPrice(amount: number, currency: Currency) {
   return currency === "USD" ? Math.round(amount * 100) / 100 : Math.round(amount)

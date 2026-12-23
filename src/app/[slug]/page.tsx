@@ -234,6 +234,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
           description: p.description || "",
           price: Number(p.price) || 0,
           compare_at_price: Number(p.compare_at_price) || 0,
+          currency: p.currency ? parseCurrency(p.currency) : null,
           images: p.images || [],
           image_url: p.image_url || "",
           category: p.category || "General",

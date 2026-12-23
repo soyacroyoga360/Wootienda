@@ -36,7 +36,7 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
-import { formatStorePrice, parseCurrency, parsePriceText, roundPrice, type Currency } from "@/lib/pricing"
+import { CURRENCY_LABEL, formatProductPrice, parseCurrency, parsePriceText, roundPrice, type Currency } from "@/lib/pricing"
 
 interface Product {
   id: string
@@ -45,6 +45,7 @@ interface Product {
   description: string | null
   price: number | null
   compare_at_price: number | null
+  currency: Currency | null
   category: string | null
   image_url: string | null
   is_active: boolean
@@ -150,6 +151,7 @@ export default function ProductsPage() {
   const [formDescription, setFormDescription] = useState("")
   const [formPrice, setFormPrice] = useState("")
   const [formComparePrice, setFormComparePrice] = useState("")
+  const [formCurrency, setFormCurrency] = useState<Currency>("COP")
   const [formCategory, setFormCategory] = useState("")
   const [formImageUrl, setFormImageUrl] = useState("")
   const [formIsActive, setFormIsActive] = useState(true)
@@ -219,6 +221,7 @@ export default function ProductsPage() {
     setFormDescription("")
     setFormPrice("")
     setFormComparePrice("")
+    setFormCurrency(currency)
     setFormCategory("")
     setFormImageUrl("")
     setFormIsActive(true)
@@ -233,6 +236,7 @@ export default function ProductsPage() {
     setFormDescription(product.description || "")
     setFormPrice(product.price?.toString() || "")
     setFormComparePrice(product.compare_at_price?.toString() || "")
+    setFormCurrency(product.currency ?? currency)
     setFormCategory(product.category || "")
     setFormImageUrl(product.image_url || "")
     setFormIsActive(product.is_active ?? true)
@@ -326,6 +330,8 @@ export default function ProductsPage() {
         description: formDescription.trim() || null,
         price: priceNum,
         compare_at_price: comparePriceNum,
+        // Vacía = la de la tienda, así sigue a la tienda si esta cambia de moneda.
+        currency: formCurrency === currency ? null : formCurrency,
         category: formCategory.trim() || null,
         image_url: formImageUrl.trim() || null,
         is_active: formIsActive,
@@ -384,7 +390,7 @@ export default function ProductsPage() {
           productName: formName.trim(),
           existingDescription: formDescription.trim() || undefined,
           productId: editingProduct?.id,
-          currency,
+          currency: formCurrency,
         }),
       })
       const data = await res.json()
@@ -392,7 +398,7 @@ export default function ProductsPage() {
 
       setFormDescription(data.description)
       setFormCategory(data.category)
-      if (!formPrice) setFormPrice(String(roundPrice(data.suggestedPrice, currency)))
+      if (!formPrice) setFormPrice(String(roundPrice(data.suggestedPrice, formCurrency)))
       toast.success("¡Descripción y categoría generadas con éxito!")
     } catch (err) {
       const message = err instanceof Error ? err.message : "Error en la generación con IA"
@@ -867,11 +873,11 @@ export default function ProductsPage() {
                 <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/40">
                   <div className="flex flex-col">
                     <span className="text-lg font-extrabold text-foreground">
-                      {formatStorePrice(product.price ?? 0, currency)}
+                      {formatProductPrice(product.price ?? 0, product.currency, currency)}
                     </span>
                     {product.compare_at_price && (
                       <span className="text-xs text-muted-foreground line-through">
-                        {formatStorePrice(product.compare_at_price, currency)}
+                        {formatProductPrice(product.compare_at_price, product.currency, currency)}
                       </span>
                     )}
                   </div>
@@ -948,16 +954,32 @@ export default function ProductsPage() {
 
               {/* Price fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="prod-currency">Moneda de este producto</Label>
+                  <select
+                    id="prod-currency"
+                    value={formCurrency}
+                    onChange={(e) => setFormCurrency(parseCurrency(e.target.value))}
+                    className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary"
+                  >
+                    {(["COP", "USD"] as const).map((c) => (
+                      <option key={c} value={c}>
+                        {CURRENCY_LABEL[c]}
+                        {c === currency ? " · la de tu tienda" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="space-y-2">
-                  <Label htmlFor="prod-price">Precio en {currency === "USD" ? "dólares" : "pesos"} ({currency}) *</Label>
+                  <Label htmlFor="prod-price">Precio en {formCurrency === "USD" ? "dólares" : "pesos"} ({formCurrency}) *</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="prod-price"
                       type="number"
                       min="0"
-                      step={currency === "USD" ? "0.01" : "1"}
-                      placeholder={currency === "USD" ? "8.50" : "35000"}
+                      step={formCurrency === "USD" ? "0.01" : "1"}
+                      placeholder={formCurrency === "USD" ? "8.50" : "35000"}
                       className="pl-8"
                       value={formPrice}
                       onChange={(e) => setFormPrice(e.target.value)}
@@ -973,8 +995,8 @@ export default function ProductsPage() {
                       id="prod-compare-price"
                       type="number"
                       min="0"
-                      step={currency === "USD" ? "0.01" : "1"}
-                      placeholder={currency === "USD" ? "10.00" : "42000"}
+                      step={formCurrency === "USD" ? "0.01" : "1"}
+                      placeholder={formCurrency === "USD" ? "10.00" : "42000"}
                       className="pl-8"
                       value={formComparePrice}
                       onChange={(e) => setFormComparePrice(e.target.value)}
