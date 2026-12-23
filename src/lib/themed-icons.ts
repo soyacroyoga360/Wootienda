@@ -1,7 +1,6 @@
 // Íconos propios a color, organizados por tema. Los dibujos están en public/iconos/<tema>/<nombre>.svg
-// y la aureola la pone ThemedIcon. En product_categories.icon se guardan como "comida/pizza",
-// o "comida/pizza#marca" cuando la aureola va con el color de la tienda en vez de negra.
-const BRAND_RING = "#marca"
+// y la aureola la pone ThemedIcon. En product_categories.icon se guardan como "comida/pizza".
+// Cada tema tiene además un "todo.svg", para el círculo que muestra el catálogo completo.
 
 export interface IconGroup {
   theme: string
@@ -99,7 +98,6 @@ export interface ThemedIconRef {
   id: string
   label: string
   group: string
-  brandRing: boolean
 }
 
 const BY_ID = new Map<string, { label: string; group: string }>(
@@ -111,10 +109,9 @@ const BY_ID = new Map<string, { label: string; group: string }>(
 /** Lee el valor guardado; null si no es un ícono de tema conocido. */
 export function parseThemedIcon(value: string | null | undefined): ThemedIconRef | null {
   if (!value) return null
-  const brandRing = value.endsWith(BRAND_RING)
-  const id = brandRing ? value.slice(0, -BRAND_RING.length) : value
-  const found = BY_ID.get(id)
-  return found ? { id, brandRing, ...found } : null
+  const found = BY_ID.get(value)
+  return found ? { id: value, ...found } : null
 }
 
-export const themedIconValue = (id: string, brandRing: boolean) => (brandRing ? id + BRAND_RING : id)
+/** El ícono de "Todo" del mismo tema. */
+export const allIconOf = (icon: ThemedIconRef) => icon.id.split("/")[0] + "/todo"

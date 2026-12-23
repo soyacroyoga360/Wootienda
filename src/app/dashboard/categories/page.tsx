@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { ArrowDown, ArrowUp, ImageOff, Loader2, Shapes, UploadCloud } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
-import { ICON_GROUPS, parseThemedIcon, themedIconValue } from "@/lib/themed-icons"
+import { ICON_GROUPS, parseThemedIcon } from "@/lib/themed-icons"
 import { ThemedIcon } from "@/components/themed-icon"
 import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
@@ -232,7 +232,7 @@ export default function CategoriesPage() {
     return (
       <span className="size-16 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-secondary">
         {row.mode === "vector" && themed ? (
-          <ThemedIcon icon={themed} brandColor={primaryColor} className="size-full" />
+          <ThemedIcon id={themed.id} className="size-full" />
         ) : row.mode === "vector" && Vector ? (
           <span
             className="size-full rounded-full flex items-center justify-center bg-white border-4"
@@ -353,18 +353,17 @@ export default function CategoriesPage() {
                       <div key={g.label} className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                         {Object.entries(g.icons).map(([key, label]) => {
                           const id = `${g.theme}/${key}`
-                          const brandRing = themed?.brandRing ?? false
                           return (
                             <button
                               key={id}
                               type="button"
                               aria-pressed={themed?.id === id}
-                              onClick={() => update(i, { icon: themedIconValue(id, brandRing) })}
+                              onClick={() => update(i, { icon: id })}
                               className={`p-2 rounded-xl border-2 flex flex-col items-center gap-1.5 text-[11px] font-medium leading-tight text-center cursor-pointer ${
                                 themed?.id === id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
                               }`}
                             >
-                              <ThemedIcon icon={{ id, brandRing }} brandColor={primaryColor} className="size-14" />
+                              <ThemedIcon id={id} className="size-14" />
                               {label}
                             </button>
                           )
@@ -396,28 +395,9 @@ export default function CategoriesPage() {
                       Cambiar ícono
                     </Button>
                   )}
-                  {themed ? (
-                    <div className="flex flex-wrap items-center gap-2 mt-3 text-xs" role="radiogroup" aria-label="Color de la aureola">
-                      <span className="text-muted-foreground">Aureola:</span>
-                      {([[false, "Negra", "#000"], [true, "Color de tu marca", primaryColor]] as const).map(([brand, label, color]) => (
-                        <button
-                          key={label}
-                          type="button"
-                          role="radio"
-                          aria-checked={themed.brandRing === brand}
-                          onClick={() => update(i, { icon: themedIconValue(themed.id, brand) })}
-                          className={`min-h-9 px-3 rounded-full border inline-flex items-center gap-2 font-semibold cursor-pointer ${
-                            themed.brandRing === brand ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
-                          }`}
-                        >
-                          <span className="size-3.5 rounded-full" style={{ background: color }} />
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground mt-2">Se pinta con el color de tu marca.</p>
-                  )}
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {themed ? "La aureola es negra y toma el color de tu marca al seleccionar la categoría." : "Se pinta con el color de tu marca."}
+                  </p>
                 </div>
               )}
 
