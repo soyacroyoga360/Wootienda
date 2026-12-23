@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { ImageOff, MessageCircle, X } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
+import { formatStorePrice, type Currency } from "@/lib/pricing"
 
 // Categorías que muestran trabajos realizados, no algo que se venda.
 const SHOWCASE_CATEGORY = /clientes felices|nuestros pacientes|galer[ií]a|testimonios|resultados/i
@@ -40,6 +41,7 @@ interface ProductCatalogProps {
   theme: string
   businessEmail: string | null
   businessName: string
+  currency: Currency
   isFood: boolean
   /** Cómo se nombra lo publicado, en el buscador y en el mensaje de WhatsApp. */
   itemLabel: "servicio" | "producto"
@@ -52,8 +54,9 @@ const DISPLAY_FONT = { fontFamily: "var(--font-display), Georgia, serif" }
 const isOnSale = (p: Product) => p.price > 0 && (p.compare_at_price ?? 0) > p.price
 
 /** Sin precio se invita a preguntarlo; las galerías no muestran ninguno. */
-function Price({ product, tokens, className, accent, stacked }: {
+function Price({ product, currency, tokens, className, accent, stacked }: {
   product: Product
+  currency: Currency
   tokens: Tokens
   className: string
   /** Color del precio; en las fichas va el del negocio. */
@@ -65,10 +68,10 @@ function Price({ product, tokens, className, accent, stacked }: {
     const layout = stacked ? "flex flex-col-reverse items-center" : "flex flex-wrap items-baseline gap-x-2"
     return (
       <span className={`${layout} ${className}`}>
-        <span className="font-bold" style={accent ? { color: accent } : undefined}>${product.price.toLocaleString()}</span>
+        <span className="font-bold" style={accent ? { color: accent } : undefined}>{formatStorePrice(product.price, currency)}</span>
         {isOnSale(product) && (
           <s className="text-[.85em]" style={{ color: tokens.muted }}>
-            <span className="sr-only">Antes </span>${product.compare_at_price!.toLocaleString()}
+            <span className="sr-only">Antes </span>{formatStorePrice(product.compare_at_price!, currency)}
           </s>
         )}
       </span>
@@ -138,8 +141,9 @@ function Sheet({ label, onClose, tokens, children }: {
 /** Verde de WhatsApp, un poco más oscuro para que el texto blanco se lea bien. */
 const WHATSAPP_GREEN = "#1f9e8c"
 
-function ProductDetail({ product, tokens, primaryColor, onPrimary, ctaLabel, whatsappHref, onRequest }: {
+function ProductDetail({ product, currency, tokens, primaryColor, onPrimary, ctaLabel, whatsappHref, onRequest }: {
   product: Product
+  currency: Currency
   tokens: Tokens
   primaryColor: string
   onPrimary: string
@@ -181,7 +185,7 @@ function ProductDetail({ product, tokens, primaryColor, onPrimary, ctaLabel, wha
       <div className="p-5 sm:p-7 text-center">
         <p className="text-sm" style={{ color: tokens.muted }}>{product.category}</p>
         <h3 className="mt-1 mb-2 text-[28px] leading-tight text-balance" style={DISPLAY_FONT}>{product.name}</h3>
-        <Price product={product} tokens={tokens} accent={primaryColor} className="justify-center text-xl" />
+        <Price product={product} currency={currency} tokens={tokens} accent={primaryColor} className="justify-center text-xl" />
         {description && (
           <p className="mt-4 text-[15px] leading-relaxed whitespace-pre-line text-pretty" style={{ color: tokens.muted }}>{description}</p>
         )}
@@ -214,6 +218,7 @@ export function ProductCatalog({
   theme,
   businessEmail,
   businessName,
+  currency,
   isFood,
   itemLabel,
   tokens,
@@ -288,7 +293,7 @@ export function ProductCatalog({
       }).catch((err) => console.error("Error sending lead email:", err))
     }
     if (whatsapp) {
-      const price = requested.price > 0 ? ` ($${requested.price.toLocaleString()})` : ""
+      const price = requested.price > 0 ? ` (${formatStorePrice(requested.price, currency)})` : ""
       const text = `Hola ${businessName}, mi nombre es ${customer.name} (Tel: ${customer.phone}). Me interesa: ${requested.name}${price}.`
       window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
     } else {
@@ -392,7 +397,7 @@ export function ProductCatalog({
                 <span className="text-xs md:text-[13px] truncate max-w-full" style={{ color: tokens.muted }}>{p.category}</span>
                 {/* Siempre dos renglones, para que los precios queden alineados */}
                 <span className="mt-1 mb-2 text-[15px] md:text-base font-semibold leading-snug line-clamp-2 min-h-[2lh]">{p.name}</span>
-                <Price product={p} tokens={tokens} accent={primaryColor} stacked className="mt-auto text-base md:text-lg" />
+                <Price product={p} currency={currency} tokens={tokens} accent={primaryColor} stacked className="mt-auto text-base md:text-lg" />
               </span>
             </button>
           ))}
@@ -429,6 +434,7 @@ export function ProductCatalog({
         <Sheet label={detail.name} onClose={() => setDetail(null)} tokens={tokens}>
           <ProductDetail
             product={detail}
+            currency={currency}
             tokens={tokens}
             primaryColor={primaryColor}
             onPrimary={onPrimary}

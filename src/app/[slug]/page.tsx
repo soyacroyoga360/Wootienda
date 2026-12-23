@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 import { type BusinessDetails } from "@/components/landing/landing-layout"
 import { StoreTemplate } from "@/components/landing/store-template"
 import { getGooglePlaceRating } from "@/lib/google-places"
+import { parseCurrency } from "@/lib/pricing"
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -68,6 +69,7 @@ const MOCK_BUSINESS = {
   typography: "default",
   primary_color: "#EE1D6D", // Wootienda Pink as default
   category: "restaurant",
+  currency: "COP" as const,
   products: [
     {
       id: "1",
@@ -225,6 +227,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
         typography: dbBusiness.typography || "default",
         primary_color: dbBusiness.primary_color || "#EE1D6D",
         category: dbBusiness.category || "restaurant",
+        currency: parseCurrency(dbBusiness.currency),
         products: (dbProducts || []).map((p) => ({
           id: p.id,
           name: p.name,

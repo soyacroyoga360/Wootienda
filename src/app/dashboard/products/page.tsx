@@ -36,6 +36,7 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
+import { formatStorePrice, parseCurrency, parsePriceText, roundPrice, type Currency } from "@/lib/pricing"
 
 interface Product {
   id: string
@@ -87,7 +88,7 @@ function normalizeHeader(h: string): string {
     .replace(/[̀-ͯ]/g, "")
 }
 
-function parseCsvFile(file: File): Promise<CsvRow[]> {
+function parseCsvFile(file: File, currency: Currency): Promise<CsvRow[]> {
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
       header: true,
@@ -104,10 +105,7 @@ function parseCsvFile(file: File): Promise<CsvRow[]> {
           const description = entry["descripcion"] || entry["description"] || ""
           const category = entry["categoria"] || entry["category"] || ""
           const priceRaw = entry["precio"] || entry["price"] || ""
-          // Prices in this app are whole pesos — strip everything but digits so
-          // "$15.000" / "15,000" (thousands separators) don't get parsed as 15.
-          const priceNum = priceRaw ? Number(priceRaw.replace(/[^0-9]/g, "")) : NaN
-          rows.push({ name, description, category, price: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : null })
+          rows.push({ name, description, category, price: parsePriceText(priceRaw, currency) })
         }
         resolve(rows)
       },
@@ -138,6 +136,7 @@ export default function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
   const [businessId, setBusinessId] = useState<string | null>(null)
+  const [currency, setCurrency] = useState<Currency>("COP")
   const { requireLicense, requireAi, hasAi } = useLicense()
   const [userId, setUserId] = useState<string | null>(null)
 
@@ -193,12 +192,13 @@ export default function ProductsPage() {
         // 1. Get business
         const { data: business } = await supabase
           .from("businesses")
-          .select("id")
+          .select("id, currency")
           .eq("user_id", ownerId ?? user.id)
           .maybeSingle()
 
         if (business) {
           setBusinessId(business.id)
+          setCurrency(parseCurrency(business.currency))
           await reloadProducts(business.id)
         }
       } catch (err) {
@@ -384,6 +384,7 @@ export default function ProductsPage() {
           productName: formName.trim(),
           existingDescription: formDescription.trim() || undefined,
           productId: editingProduct?.id,
+          currency,
         }),
       })
       const data = await res.json()
@@ -391,7 +392,7 @@ export default function ProductsPage() {
 
       setFormDescription(data.description)
       setFormCategory(data.category)
-      if (!formPrice) setFormPrice(String(Math.round(data.suggestedPrice)))
+      if (!formPrice) setFormPrice(String(roundPrice(data.suggestedPrice, currency)))
       toast.success("¡Descripción y categoría generadas con éxito!")
     } catch (err) {
       const message = err instanceof Error ? err.message : "Error en la generación con IA"
@@ -493,7 +494,7 @@ export default function ProductsPage() {
     if (!file) return
 
     try {
-      const rows = await parseCsvFile(file)
+      const rows = await parseCsvFile(file, currency)
       if (rows.length === 0) {
         toast.error("El CSV no tiene filas válidas. Se requiere una columna 'nombre'.")
         return
@@ -527,7 +528,7 @@ export default function ProductsPage() {
       const res = await fetch("/api/ai/parse-catalog-pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileBase64, mimeType: file.type || "application/pdf" }),
+        body: JSON.stringify({ fileBase64, mimeType: file.type || "application/pdf", currency }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || "Error leyendo el PDF")
@@ -544,7 +545,7 @@ export default function ProductsPage() {
           name: p.name.trim(),
           description: p.description?.trim() || "",
           category: p.category?.trim() || "",
-          price: typeof p.price === "number" && p.price > 0 ? Math.round(p.price) : null,
+          price: typeof p.price === "number" && p.price > 0 ? roundPrice(p.price, currency) : null,
         }))
 
       if (rows.length === 0) {
@@ -590,13 +591,13 @@ export default function ProductsPage() {
           const res = await fetch("/api/ai/generate-description", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ productName: row.name, existingDescription: description || undefined }),
+            body: JSON.stringify({ productName: row.name, existingDescription: description || undefined, currency }),
           })
           const data = await res.json()
           if (!res.ok) throw new Error(data.error || "Error de IA generando el texto")
           description = description || data.description
           category = category || data.category
-          price = price ?? Math.round(data.suggestedPrice)
+          price = price ?? roundPrice(data.suggestedPrice, currency)
           usedAiText = true
         }
 
@@ -866,11 +867,11 @@ export default function ProductsPage() {
                 <div className="flex items-center justify-between mt-4 pt-3 border-t border-border/40">
                   <div className="flex flex-col">
                     <span className="text-lg font-extrabold text-foreground">
-                      ${product.price?.toLocaleString() || "0"}
+                      {formatStorePrice(product.price ?? 0, currency)}
                     </span>
                     {product.compare_at_price && (
                       <span className="text-xs text-muted-foreground line-through">
-                        ${product.compare_at_price.toLocaleString()}
+                        {formatStorePrice(product.compare_at_price, currency)}
                       </span>
                     )}
                   </div>
@@ -948,13 +949,15 @@ export default function ProductsPage() {
               {/* Price fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="prod-price">Precio ($COP) *</Label>
+                  <Label htmlFor="prod-price">Precio en {currency === "USD" ? "dólares" : "pesos"} ({currency}) *</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="prod-price"
                       type="number"
-                      placeholder="35000"
+                      min="0"
+                      step={currency === "USD" ? "0.01" : "1"}
+                      placeholder={currency === "USD" ? "8.50" : "35000"}
                       className="pl-8"
                       value={formPrice}
                       onChange={(e) => setFormPrice(e.target.value)}
@@ -969,7 +972,9 @@ export default function ProductsPage() {
                     <Input
                       id="prod-compare-price"
                       type="number"
-                      placeholder="42000"
+                      min="0"
+                      step={currency === "USD" ? "0.01" : "1"}
+                      placeholder={currency === "USD" ? "10.00" : "42000"}
                       className="pl-8"
                       value={formComparePrice}
                       onChange={(e) => setFormComparePrice(e.target.value)}

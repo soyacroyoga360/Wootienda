@@ -29,11 +29,13 @@ import {
   Star,
 } from "lucide-react"
 import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
+import { CURRENCY_LABEL, parseCurrency } from "@/lib/pricing"
 
 const businessSchema = z.object({
   name: z.string().min(2, "Mínimo 2 caracteres").max(100),
   description: z.string().max(500).optional(),
   category: z.string(),
+  currency: z.enum(["COP", "USD"]),
   phone: z.string().optional(),
   email: z.string().email("Email inválido").optional().or(z.literal("")),
   website: z.string().url("URL inválida").optional().or(z.literal("")),
@@ -71,6 +73,7 @@ export function BusinessForm() {
       name: "",
       description: "",
       category: "restaurant",
+      currency: "COP",
       phone: "",
       email: "",
       website: "",
@@ -126,6 +129,7 @@ export function BusinessForm() {
             name: business.business_name || "",
             description: business.description || "",
             category: business.category || "restaurant",
+            currency: parseCurrency(business.currency),
             phone: business.phone || "",
             email: business.email || "",
             website: business.website || "",
@@ -174,6 +178,7 @@ export function BusinessForm() {
             business_name: data.name,
             description: data.description,
             category: data.category,
+            currency: data.currency,
             phone: data.phone,
             email: data.email,
             website: data.website,
@@ -196,6 +201,7 @@ export function BusinessForm() {
             business_name: data.name,
             description: data.description,
             category: data.category,
+            currency: data.currency,
             phone: data.phone,
             email: data.email,
             website: data.website,
@@ -291,6 +297,21 @@ export function BusinessForm() {
             {errors.category && (
               <p className="text-sm text-destructive">{errors.category.message}</p>
             )}
+          </div>
+
+          <div className="md:col-span-2 space-y-2">
+            <Label htmlFor="currency">Moneda de tus precios</Label>
+            <select
+              id="currency"
+              className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:border-primary transition-all duration-200"
+              {...register("currency")}
+            >
+              <option value="COP">{CURRENCY_LABEL.COP}</option>
+              <option value="USD">{CURRENCY_LABEL.USD}</option>
+            </select>
+            <p className="text-xs text-muted-foreground">
+              Cambia cómo se muestran los precios en tu página. No los convierte: 25 pesos pasarían a ser 25 dólares.
+            </p>
           </div>
 
           <div className="md:col-span-2 space-y-2">

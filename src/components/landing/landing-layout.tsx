@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Image from "next/image"
+import type { Currency } from "@/lib/pricing"
 import { ProductCatalog, type Product } from "./product-catalog"
 import type { ReviewData, GoogleRatingData } from "./reviews-section"
 import {
@@ -84,6 +85,7 @@ export interface BusinessDetails {
   typography: string
   primary_color: string
   category: string
+  currency: Currency
   products: Product[]
   categoryIcons?: Record<string, string>
   categoryVectors?: Record<string, string>
@@ -498,6 +500,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
             businessEmail={business.email}
             showSearch={showSearch}
             businessName={business.name}
+            currency={business.currency}
             isFood={isFoodType}
             itemLabel={isFoodType || isStoreType ? "producto" : "servicio"}
             tokens={T}

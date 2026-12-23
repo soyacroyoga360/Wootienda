@@ -32,6 +32,42 @@ export function formatPrice(amount: number, currency: Currency) {
   return currency === "COP" ? `$${value} COP` : `US$${value}`
 }
 
+export const CURRENCY_LABEL: Record<Currency, string> = {
+  COP: "Pesos colombianos (COP)",
+  USD: "Dólares (USD)",
+}
+
+export function parseCurrency(value: unknown): Currency {
+  return value === "USD" ? "USD" : "COP"
+}
+
+/** Precio de un producto en la moneda de su tienda: $24.000 en pesos, $8.50 en dólares. */
+export function formatStorePrice(amount: number, currency: Currency) {
+  return currency === "USD"
+    ? `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `$${amount.toLocaleString("es-CO", { maximumFractionDigits: 0 })}`
+}
+
+/** Los pesos van enteros; los dólares, con centavos. */
+export function roundPrice(amount: number, currency: Currency) {
+  return currency === "USD" ? Math.round(amount * 100) / 100 : Math.round(amount)
+}
+
+/** Lee un precio escrito a mano ("$15.000", "1,234.50"); null si no hay uno válido. */
+export function parsePriceText(text: string, currency: Currency): number | null {
+  let digits = text.replace(/[^0-9.,]/g, "")
+  if (currency === "COP") {
+    // Puntos y comas separan miles: "15.000" son quince mil, no quince.
+    digits = digits.replace(/[.,]/g, "")
+  } else {
+    // Una coma final con uno o dos dígitos son centavos ("8,50"); las demás separan miles.
+    if (!digits.includes(".")) digits = digits.replace(/,(\d{1,2})$/, ".$1")
+    digits = digits.replace(/,/g, "")
+  }
+  const amount = digits ? Number(digits) : NaN
+  return Number.isFinite(amount) && amount > 0 ? amount : null
+}
+
 /** Porcentaje que se ahorra pagando el año frente a 12 meses sueltos. */
 export function annualSavings(currency: Currency) {
   const { monthly, annual } = PRICES[currency]

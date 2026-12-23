@@ -1,3 +1,4 @@
+import type { Currency } from "@/lib/pricing"
 import { generateJSON, generateJSONFromFile, generateImageBytes } from "./gemini"
 
 export interface ProductDescriptionInput {
@@ -5,6 +6,7 @@ export interface ProductDescriptionInput {
   businessName: string
   businessCategory: string
   existingDescription?: string
+  currency: Currency
 }
 
 export interface ProductDescriptionResult {
@@ -25,7 +27,7 @@ const DESCRIPTION_SCHEMA = {
 
 function buildDescriptionPrompt(input: ProductDescriptionInput): string {
   const base = `Eres un experto en copywriting de productos para negocios locales latinoamericanos.
-Genera: una descripción atractiva y profesional orientada a beneficios del cliente (máximo 60 palabras), una categoría corta (2-3 palabras) y un precio sugerido en pesos (número entero, sin símbolos) razonable para este tipo de producto.
+Genera: una descripción atractiva y profesional orientada a beneficios del cliente (máximo 60 palabras), una categoría corta (2-3 palabras) y un precio sugerido ${input.currency === "USD" ? "en dólares estadounidenses (número con hasta dos decimales, sin símbolos)" : "en pesos colombianos (número entero, sin símbolos)"} razonable para este tipo de producto.
 Responde en español natural, sin comillas ni prefijos.
 
 Producto: "${input.productName}"
@@ -86,15 +88,15 @@ const CATALOG_SCHEMA = {
   required: ["products"],
 }
 
-const CATALOG_PROMPT = `Extrae todos los productos de este documento (puede ser un menú, catálogo o lista de precios).
-Para cada producto identifica: nombre, descripción breve si está disponible, precio (solo el número entero, sin símbolos ni puntos ni comas de miles) si está visible, y la categoría o sección a la que pertenece.
+const catalogPrompt = (currency: Currency) => `Extrae todos los productos de este documento (puede ser un menú, catálogo o lista de precios).
+Para cada producto identifica: nombre, descripción breve si está disponible, precio (${currency === "USD" ? "solo el número con sus centavos, con punto decimal, sin símbolos ni comas de miles" : "solo el número entero, sin símbolos ni puntos ni comas de miles"}) si está visible, y la categoría o sección a la que pertenece.
 Si un campo no está visible para un producto, simplemente omítelo — no inventes datos que no estén en el documento. No inventes productos que no aparezcan.`
 
-export async function extractProductsFromDocument(fileBase64: string, mimeType: string): Promise<ExtractedProduct[]> {
+export async function extractProductsFromDocument(fileBase64: string, mimeType: string, currency: Currency): Promise<ExtractedProduct[]> {
   const result = await generateJSONFromFile<{ products: ExtractedProduct[] }>(
     fileBase64,
     mimeType,
-    CATALOG_PROMPT,
+    catalogPrompt(currency),
     CATALOG_SCHEMA
   )
   return result.products || []
