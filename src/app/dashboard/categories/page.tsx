@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { ArrowDown, ArrowUp, ImageOff, Loader2, Shapes, UploadCloud } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
-import { ICON_GROUPS, parseThemedIcon } from "@/lib/themed-icons"
+import { ICON_THEMES, parseThemedIcon } from "@/lib/themed-icons"
 import { ThemedIcon } from "@/components/themed-icon"
 import { useDashboardScope } from "@/components/dashboard/dashboard-scope"
 
@@ -16,7 +16,8 @@ const MAX_UPLOAD_BYTES = 1024 * 1024
 
 type Mode = "photo" | "vector" | "image"
 
-const GENERAL_GROUP = "Generales"
+/** Los íconos de línea, que no pertenecen a un tema. */
+const GENERAL_THEME = "generales"
 
 const isKnownIcon = (icon?: string | null): icon is string => !!icon && (icon in CATEGORY_ICONS || !!parseThemedIcon(icon))
 
@@ -58,7 +59,7 @@ export default function CategoriesPage() {
   const [rows, setRows] = useState<CategoryRow[]>([])
   const [savedSlugs, setSavedSlugs] = useState<string[]>([])
   const [openPicker, setOpenPicker] = useState<number | null>(null)
-  const [iconGroup, setIconGroup] = useState(GENERAL_GROUP)
+  const [iconTheme, setIconTheme] = useState(GENERAL_THEME)
 
   useEffect(() => {
     async function load() {
@@ -130,9 +131,9 @@ export default function CategoriesPage() {
   const update = (i: number, patch: Partial<CategoryRow>) =>
     setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)))
 
-  // Abre el selector en el grupo del ícono que la categoría ya tiene.
+  // Abre el selector en el tema del ícono que la categoría ya tiene.
   const openIcons = (i: number) => {
-    setIconGroup(parseThemedIcon(rows[i].icon)?.group ?? GENERAL_GROUP)
+    setIconTheme(parseThemedIcon(rows[i].icon)?.theme ?? GENERAL_THEME)
     setOpenPicker(i)
   }
 
@@ -335,42 +336,49 @@ export default function CategoriesPage() {
                   {openPicker === i ? (
                     <>
                     <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Temas de íconos">
-                      {[GENERAL_GROUP, ...ICON_GROUPS.map((g) => g.label)].map((label) => (
+                      {[...ICON_THEMES, { theme: GENERAL_THEME, label: "Generales" }].map(({ theme, label }) => (
                         <button
-                          key={label}
+                          key={theme}
                           type="button"
-                          aria-pressed={iconGroup === label}
-                          onClick={() => setIconGroup(label)}
+                          aria-pressed={iconTheme === theme}
+                          onClick={() => setIconTheme(theme)}
                           className={`min-h-9 px-3 rounded-full border text-xs font-semibold cursor-pointer ${
-                            iconGroup === label ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
+                            iconTheme === theme ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
                           }`}
                         >
                           {label}
                         </button>
                       ))}
                     </div>
-                    {ICON_GROUPS.filter((g) => g.label === iconGroup).map((g) => (
-                      <div key={g.label} className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {Object.entries(g.icons).map(([key, label]) => {
-                          const id = `${g.theme}/${key}`
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              aria-pressed={themed?.id === id}
-                              onClick={() => update(i, { icon: id })}
-                              className={`p-2 rounded-xl border-2 flex flex-col items-center gap-1.5 text-[11px] font-medium leading-tight text-center cursor-pointer ${
-                                themed?.id === id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
-                              }`}
-                            >
-                              <ThemedIcon id={id} className="size-14" />
-                              {label}
-                            </button>
-                          )
-                        })}
+                    {ICON_THEMES.filter((t) => t.theme === iconTheme).map((t) => (
+                      <div key={t.theme} className="max-h-[28rem] overflow-y-auto pr-1">
+                        {t.groups.map((g) => (
+                          <div key={g.label} className="mb-4">
+                            {t.groups.length > 1 && <h3 className="text-xs font-bold text-muted-foreground mb-2">{g.label}</h3>}
+                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                              {Object.entries(g.icons).map(([key, label]) => {
+                                const id = `${t.theme}/${key}`
+                                return (
+                                  <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={themed?.id === id}
+                                    onClick={() => update(i, { icon: id })}
+                                    className={`p-2 rounded-xl border-2 flex flex-col items-center gap-1.5 text-[11px] font-medium leading-tight text-center cursor-pointer ${
+                                      themed?.id === id ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
+                                    }`}
+                                  >
+                                    <ThemedIcon id={id} className="size-14" />
+                                    {label}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     ))}
-                    {iconGroup === GENERAL_GROUP && (
+                    {iconTheme === GENERAL_THEME && (
                     <div className="grid grid-cols-6 sm:grid-cols-10 gap-2">
                       {Object.entries(CATEGORY_ICONS).map(([key, { icon: Icon, label }]) => (
                         <button
