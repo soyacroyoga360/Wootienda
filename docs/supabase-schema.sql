@@ -113,7 +113,7 @@ create table if not exists public.products (
   short_description varchar(300),
   price numeric(12, 2),
   compare_at_price numeric(12, 2),
-  currency varchar(3) default 'COP',
+  currency varchar(3), -- vacía = la moneda de la tienda (businesses.currency)
   category varchar(100),
   tags text[] default '{}',
   image_url text,
@@ -154,10 +154,28 @@ alter table public.businesses add column if not exists typography varchar(50) de
 alter table public.businesses add column if not exists template varchar(50);
 
 -- Moneda en la que la tienda publica sus precios. No se convierte nada: solo
--- cambia cómo se muestran. products.currency no se usa.
+-- cambia cómo se muestran. Un producto puede llevar otra en products.currency.
 alter table public.businesses add column if not exists currency varchar(3) not null default 'COP';
 alter table public.businesses drop constraint if exists businesses_currency_check;
 alter table public.businesses add constraint businesses_currency_check check (currency in ('COP', 'USD'));
+
+-- Antes products.currency nacía en 'COP' sin usarse. Se vacía una sola vez: si
+-- la columna ya no tiene valor por defecto, las monedas puestas son elegidas.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'products'
+      and column_name = 'currency' and column_default is not null
+  ) then
+    alter table public.products alter column currency drop default;
+    alter table public.products disable trigger user;
+    update public.products set currency = null;
+    alter table public.products enable trigger user;
+  end if;
+end $$;
+alter table public.products drop constraint if exists products_currency_check;
+alter table public.products add constraint products_currency_check check (currency in ('COP', 'USD'));
 
 -- Fotos de la galería de la sección Nosotros, en orden.
 alter table public.businesses add column if not exists about_photos text[] default '{}';

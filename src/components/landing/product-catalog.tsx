@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { ImageOff, MessageCircle, X } from "lucide-react"
 import { CATEGORY_ICONS } from "@/lib/category-icons"
-import { formatStorePrice, type Currency } from "@/lib/pricing"
+import { formatProductPrice, type Currency } from "@/lib/pricing"
 
 // Categorías que muestran trabajos realizados, no algo que se venda.
 const SHOWCASE_CATEGORY = /clientes felices|nuestros pacientes|galer[ií]a|testimonios|resultados/i
@@ -14,6 +14,8 @@ export interface Product {
   description: string
   price: number
   compare_at_price?: number
+  /** Solo si va en otra moneda que la de la tienda. */
+  currency?: Currency | null
   image_url: string
   images?: string[]
   category: string
@@ -68,10 +70,10 @@ function Price({ product, currency, tokens, className, accent, stacked }: {
     const layout = stacked ? "flex flex-col-reverse items-center" : "flex flex-wrap items-baseline gap-x-2"
     return (
       <span className={`${layout} ${className}`}>
-        <span className="font-bold" style={accent ? { color: accent } : undefined}>{formatStorePrice(product.price, currency)}</span>
+        <span className="font-bold" style={accent ? { color: accent } : undefined}>{formatProductPrice(product.price, product.currency, currency)}</span>
         {isOnSale(product) && (
           <s className="text-[.85em]" style={{ color: tokens.muted }}>
-            <span className="sr-only">Antes </span>{formatStorePrice(product.compare_at_price!, currency)}
+            <span className="sr-only">Antes </span>{formatProductPrice(product.compare_at_price!, product.currency, currency)}
           </s>
         )}
       </span>
@@ -293,7 +295,7 @@ export function ProductCatalog({
       }).catch((err) => console.error("Error sending lead email:", err))
     }
     if (whatsapp) {
-      const price = requested.price > 0 ? ` (${formatStorePrice(requested.price, currency)})` : ""
+      const price = requested.price > 0 ? ` (${formatProductPrice(requested.price, requested.currency, currency)})` : ""
       const text = `Hola ${businessName}, mi nombre es ${customer.name} (Tel: ${customer.phone}). Me interesa: ${requested.name}${price}.`
       window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer")
     } else {

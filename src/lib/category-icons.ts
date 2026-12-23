@@ -1,7 +1,7 @@
 import {
   Apple, Award, Baby, Beef, Beer, Bike, Bone, BookOpen, Brush, CakeSlice, Camera, Car, ChefHat, Coffee, Cookie, CookingPot,
   Croissant, Crown, CupSoda, Dog, Droplet, Drumstick, Dumbbell, EggFried, Eye, Fish, Flame, Flower2, Gem, Gift, GraduationCap, HandHeart,
-  Hammer, Heart, House, IceCreamCone, Laptop, Leaf, Music, Package, Palette, Percent, Pill, Pizza,
+  Hammer, Heart, House, IceCreamCone, Laptop, Leaf, Music, Package, Palette, Percent, Pill, Pizza, Plane,
   Salad, Sandwich, Scissors, Shirt, ShoppingBag, Smartphone, Smile, Soup, Sparkles, Star, Stethoscope,
   Sun, Syringe, Tag, UtensilsCrossed, Wine, Wrench, Zap,
   type LucideIcon,
@@ -72,4 +72,5 @@ export const CATEGORY_ICONS: Record<string, { icon: LucideIcon; label: string }>
   GraduationCap: { icon: GraduationCap, label: "Cursos" },
   Laptop: { icon: Laptop, label: "Tecnología" },
   Smartphone: { icon: Smartphone, label: "Celulares" },
+  Plane: { icon: Plane, label: "Viajes" },
 }
