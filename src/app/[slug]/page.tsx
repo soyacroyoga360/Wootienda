@@ -217,6 +217,7 @@ export default async function BusinessLandingPage({ params }: PageProps) {
           facebook: socials.facebook || "",
           twitter: socials.twitter || socials.x || "",
           youtube: socials.youtube || "",
+          tiktok: socials.tiktok || "",
           telegram: socials.telegram || "",
         },
         template: dbBusiness.template ?? null,

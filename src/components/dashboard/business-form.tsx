@@ -24,6 +24,7 @@ import {
   Hash,
   AtSign,
   Video,
+  Music2,
   Share2,
   Star,
 } from "lucide-react"
@@ -45,6 +46,7 @@ const businessSchema = z.object({
   facebook: z.string().optional(),
   twitter: z.string().optional(),
   youtube: z.string().optional(),
+  tiktok: z.string().optional(),
   telegram: z.string().optional(),
   googlePlaceId: z.string().optional(),
 })
@@ -81,6 +83,7 @@ export function BusinessForm() {
       facebook: "",
       twitter: "",
       youtube: "",
+      tiktok: "",
       telegram: "",
       googlePlaceId: "",
     },
@@ -135,6 +138,7 @@ export function BusinessForm() {
             facebook: socialMap["facebook"] || "",
             twitter: socialMap["twitter"] || socialMap["x"] || "",
             youtube: socialMap["youtube"] || "",
+            tiktok: socialMap["tiktok"] || "",
             telegram: socialMap["telegram"] || "",
             googlePlaceId: business.google_place_id || "",
           })
@@ -209,7 +213,7 @@ export function BusinessForm() {
 
       if (business) {
         // 2. Save social links
-        const platforms = ["instagram", "facebook", "twitter", "youtube", "telegram"]
+        const platforms = ["instagram", "facebook", "twitter", "youtube", "tiktok", "telegram"]
         for (const platform of platforms) {
           const urlValue = data[platform as keyof BusinessFormData]
           if (urlValue && urlValue.trim() !== "") {
@@ -512,6 +516,19 @@ export function BusinessForm() {
                 placeholder="youtube.com/@tunegocio"
                 className="pl-10"
                 {...register("youtube")}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="tiktok">TikTok</Label>
+            <div className="relative">
+              <Music2 className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                id="tiktok"
+                placeholder="@tu_negocio"
+                className="pl-10"
+                {...register("tiktok")}
               />
             </div>
           </div>

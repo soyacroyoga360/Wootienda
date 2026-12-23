@@ -46,6 +46,14 @@ function IconYoutube({ className }: { className?: string }) {
   )
 }
 
+function IconTiktok({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16.5 2h-3.4v13.6a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.300a6.300 6.300 0 1 0 5.400 6.300V8.700a8 8 0 0 0 4.500 1.400V6.700A4.600 4.600 0 0 1 16.500 2z" />
+    </svg>
+  )
+}
+
 export interface BusinessDetails {
   id: string
   name: string
@@ -67,6 +75,7 @@ export interface BusinessDetails {
     facebook: string
     twitter: string
     youtube?: string
+    tiktok?: string
     telegram?: string
   }
   /** Plantilla elegida (ver src/lib/store-templates.ts); sin ella se usa la sugerida. */
@@ -185,8 +194,12 @@ function readableOn(hex: string): string {
 }
 
 function socialHref(value: string, base: string) {
-  if (!value) return ""
-  return value.startsWith("http") ? value : `${base}${value.replace("@", "")}`
+  const v = value.trim()
+  if (!v) return ""
+  if (/^https?:\/\//i.test(v)) return v
+  // El panel sugiere escribir la dirección sin https, como "facebook.com/tunegocio".
+  if (/^([a-z]+\.)?(facebook|instagram|youtube|tiktok)\.com\//i.test(v)) return `https://${v}`
+  return `${base}${v.replace("@", "")}`
 }
 
 type View = "portal" | "catalog" | "about" | "contact"
@@ -313,6 +326,7 @@ export function LandingLayout({ business }: LandingLayoutProps) {
     { label: "Facebook", href: socialHref(business.socials?.facebook, "https://facebook.com/"), Icon: IconFacebook },
     { label: "Instagram", href: socialHref(business.socials?.instagram, "https://instagram.com/"), Icon: IconInstagram },
     { label: "YouTube", href: socialHref(business.socials?.youtube ?? "", "https://youtube.com/"), Icon: IconYoutube },
+    { label: "TikTok", href: socialHref(business.socials?.tiktok ?? "", "https://www.tiktok.com/@"), Icon: IconTiktok },
   ].filter((s) => s.href)
 
   /* ---------------------------------------------------------------- PORTAL */
